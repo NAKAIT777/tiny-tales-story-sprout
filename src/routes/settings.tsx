@@ -1,0 +1,52 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Youtube, KeyRound } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
+
+export const Route = createFileRoute("/settings")({
+  head: () => ({
+    meta: [
+      { title: "Settings — TinyTube Studio" },
+      { name: "description", content: "Connect your YouTube channel and manage AI service keys." },
+      { property: "og:title", content: "Settings — TinyTube Studio" },
+      { property: "og:description", content: "Connect your YouTube channel and manage AI service keys." },
+    ],
+  }),
+  component: SettingsPage,
+});
+
+const keys = [
+  { name: "YouTube Client ID & Secret", desc: "From Google Cloud Console → Credentials → OAuth client." },
+  { name: "AI writing", desc: "Built in — no key needed for scripts and ideas." },
+  { name: "Voiceover (text-to-speech)", desc: "e.g. ElevenLabs API key for soft narrator voices." },
+  { name: "Visuals", desc: "Built in image generation for kid-friendly scenes." },
+];
+
+function SettingsPage() {
+  return (
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title="Settings" subtitle="Channel connection and service keys." />
+      <div className="flex items-center gap-4 rounded-2xl border bg-card p-5">
+        <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary text-primary-foreground"><Youtube /></span>
+        <div className="flex-1">
+          <p className="font-display text-lg font-semibold">YouTube channel</p>
+          <p className="text-sm text-muted-foreground">Not connected — showing sample data.</p>
+        </div>
+        <Button onClick={() => toast("Ask me in chat to set up the YouTube connection.")}>Connect channel</Button>
+      </div>
+      <div className="rounded-2xl border bg-card p-5">
+        <p className="mb-3 font-display text-lg font-semibold">Service keys</p>
+        <p className="mb-4 text-sm text-muted-foreground">Keys are stored securely on the server, never in the browser.</p>
+        <ul className="divide-y">
+          {keys.map((k) => (
+            <li key={k.name} className="flex items-center gap-3 py-3">
+              <KeyRound className="h-4 w-4 text-muted-foreground" />
+              <div className="flex-1"><p className="font-semibold">{k.name}</p><p className="text-sm text-muted-foreground">{k.desc}</p></div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
