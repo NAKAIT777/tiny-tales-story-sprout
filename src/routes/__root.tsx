@@ -86,7 +86,7 @@ function RootComponent() {
           <div className="flex flex-1 flex-col">
             <header className="flex h-14 items-center gap-3 border-b bg-card px-4">
               <SidebarTrigger />
-              <span className="text-sm text-muted-foreground">Little Learners Channel · <span className="text-leaf font-semibold">● sample data</span></span>
+              <span className="text-sm text-muted-foreground">ChinuTV · @Chinu__tvids · <span className="text-leaf font-semibold">● sample data</span></span>
             </header>
             <main className="flex-1 p-6 lg:p-8">
               <Outlet />

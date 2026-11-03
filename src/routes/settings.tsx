@@ -31,7 +31,7 @@ function SettingsPage() {
         <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary text-primary-foreground"><Youtube /></span>
         <div className="flex-1">
           <p className="font-display text-lg font-semibold">YouTube channel</p>
-          <p className="text-sm text-muted-foreground">Not connected — showing sample data.</p>
+          <p className="text-sm text-muted-foreground"><a className="underline" href="https://www.youtube.com/@Chinu__tvids" target="_blank" rel="noreferrer">ChinuTV · @Chinu__tvids</a> — not connected yet, showing sample data.</p>
         </div>
         <Button onClick={() => toast("Ask me in chat to set up the YouTube connection.")}>Connect channel</Button>
       </div>
