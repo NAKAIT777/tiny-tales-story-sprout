@@ -15,6 +15,8 @@ import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StudioRouteImport } from './routes/studio'
+import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
+import { Route as ApiPublicYoutubeConnectRouteImport } from './routes/api/public/youtube/connect'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +48,17 @@ const StudioRoute = StudioRouteImport.update({
   path: '/studio',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicYoutubeCallbackRoute =
+  ApiPublicYoutubeCallbackRouteImport.update({
+    id: '/api/public/youtube/callback',
+    path: '/api/public/youtube/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicYoutubeConnectRoute = ApiPublicYoutubeConnectRouteImport.update({
+  id: '/api/public/youtube/connect',
+  path: '/api/public/youtube/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +67,8 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
+  '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/public/youtube/connect': typeof ApiPublicYoutubeConnectRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +77,8 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
+  '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/public/youtube/connect': typeof ApiPublicYoutubeConnectRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +88,30 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
+  '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/public/youtube/connect': typeof ApiPublicYoutubeConnectRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/analytics' | '/calendar' | '/library' | '/settings' | '/studio'
+    | '/'
+    | '/analytics'
+    | '/calendar'
+    | '/library'
+    | '/settings'
+    | '/studio'
+    | '/api/public/youtube/callback'
+    | '/api/public/youtube/connect'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/analytics' | '/calendar' | '/library' | '/settings' | '/studio'
+  to:
+    | '/'
+    | '/analytics'
+    | '/calendar'
+    | '/library'
+    | '/settings'
+    | '/studio'
+    | '/api/public/youtube/callback'
+    | '/api/public/youtube/connect'
   id:
     | '__root__'
     | '/'
@@ -86,6 +120,8 @@ export interface FileRouteTypes {
     | '/library'
     | '/settings'
     | '/studio'
+    | '/api/public/youtube/callback'
+    | '/api/public/youtube/connect'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,6 +131,8 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   SettingsRoute: typeof SettingsRoute
   StudioRoute: typeof StudioRoute
+  ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
+  ApiPublicYoutubeConnectRoute: typeof ApiPublicYoutubeConnectRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +179,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/youtube/callback': {
+      id: '/api/public/youtube/callback'
+      path: '/api/public/youtube/callback'
+      fullPath: '/api/public/youtube/callback'
+      preLoaderRoute: typeof ApiPublicYoutubeCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/youtube/connect': {
+      id: '/api/public/youtube/connect'
+      path: '/api/public/youtube/connect'
+      fullPath: '/api/public/youtube/connect'
+      preLoaderRoute: typeof ApiPublicYoutubeConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -151,6 +203,8 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   SettingsRoute: SettingsRoute,
   StudioRoute: StudioRoute,
+  ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
+  ApiPublicYoutubeConnectRoute: ApiPublicYoutubeConnectRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

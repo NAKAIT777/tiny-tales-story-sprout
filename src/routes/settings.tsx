@@ -3,6 +3,8 @@ import { Youtube, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
+import { useQuery } from "@tanstack/react-query";
+import { getChannelStats } from "@/lib/youtube.functions";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -24,6 +26,11 @@ const keys = [
 ];
 
 function SettingsPage() {
+  const { data: stats, refetch } = useQuery({ queryKey: ["yt-stats"], queryFn: () => getChannelStats() });
+  const connect = () => {
+    window.open("/api/public/youtube/connect", "_blank");
+    toast("Finish connecting in the new tab, then press Refresh.");
+  };
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader title="Settings" subtitle="Channel connection and service keys." />
@@ -31,9 +38,14 @@ function SettingsPage() {
         <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary text-primary-foreground"><Youtube /></span>
         <div className="flex-1">
           <p className="font-display text-lg font-semibold">YouTube channel</p>
-          <p className="text-sm text-muted-foreground"><a className="underline" href="https://www.youtube.com/@Chinu__tvids" target="_blank" rel="noreferrer">ChinuTV · @Chinu__tvids</a> — not connected yet, showing sample data.</p>
+          <p className="text-sm text-muted-foreground"><a className="underline" href="https://www.youtube.com/@Chinu__tvids" target="_blank" rel="noreferrer">ChinuTV · @Chinu__tvids</a>{" "}
+            {stats?.connected
+              ? `— connected as ${stats.title ?? "your channel"} · ${stats.subscribers ?? 0} subscribers · ${stats.views ?? 0} views · ${stats.videos ?? 0} videos`
+              : "— not connected yet."}
+          </p>
         </div>
-        <Button onClick={() => toast("Ask me in chat to set up the YouTube connection.")}>Connect channel</Button>
+        <Button variant="outline" onClick={() => refetch()}>Refresh</Button>
+        <Button onClick={connect}>{stats?.connected ? "Reconnect" : "Connect channel"}</Button>
       </div>
       <div className="rounded-2xl border bg-card p-5">
         <p className="mb-3 font-display text-lg font-semibold">Service keys</p>
