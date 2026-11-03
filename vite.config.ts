@@ -12,4 +12,10 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    // Pre-bundle UI deps so mid-session re-optimization doesn't load two React copies.
+    optimizeDeps: {
+      include: ["@radix-ui/react-tooltip", "@radix-ui/react-tabs", "@radix-ui/react-select", "@radix-ui/react-slider", "@radix-ui/react-switch", "@radix-ui/react-progress", "recharts", "sonner"],
+    },
+  },
 });
