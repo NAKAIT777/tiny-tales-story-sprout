@@ -4,7 +4,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { PageHeader, StatCard, fmt } from "@/components/page-header";
 import { channelMetrics as m, sampleVideos, topicPerformance, viewTrend } from "@/lib/sample-data";
 
-export const Route = createFileRoute("/analytics")({
+export const Route = createFileRoute("/_authenticated/analytics")({
   head: () => ({
     meta: [
       { title: "Analytics — TinyTube Studio" },

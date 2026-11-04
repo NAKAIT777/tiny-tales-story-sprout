@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { useQuery } from "@tanstack/react-query";
 import { getChannelStats } from "@/lib/youtube.functions";
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
       { title: "Settings — TinyTube Studio" },

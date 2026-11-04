@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, fmt } from "@/components/page-header";
 import { sampleVideos, type VideoStatus } from "@/lib/sample-data";
 
-export const Route = createFileRoute("/library")({
+export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
     meta: [
       { title: "Content Library — TinyTube Studio" },
