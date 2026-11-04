@@ -1,10 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { redirectUri, YT_SCOPES } from "@/lib/youtube.server";
+import { CANONICAL_ORIGIN, redirectUri, requestHost, YT_SCOPES } from "@/lib/youtube.server";
 
 export const Route = createFileRoute("/api/public/youtube/connect")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        // The state cookie must live on the same host as the callback.
+        if (requestHost(request) !== new URL(CANONICAL_ORIGIN).host) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: `${CANONICAL_ORIGIN}/api/public/youtube/connect` },
+          });
+        }
         const state = crypto.randomUUID();
         const params = new URLSearchParams({
           client_id: process.env["GOOGLE_OAUTH_CLIENT_ID"]!,

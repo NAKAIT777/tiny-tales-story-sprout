@@ -1,8 +1,12 @@
-export function redirectUri(request: Request) {
-  const url = new URL(request.url);
-  const host = request.headers.get("x-forwarded-host") ?? url.host;
-  const proto = host.startsWith("localhost") ? "http" : "https";
-  return `${proto}://${host}/api/public/youtube/callback`;
+// One fixed address registered in Google Cloud, so every preview host works.
+export const CANONICAL_ORIGIN = "https://id-preview--b8153a43-f590-4003-9fb1-2a49d303bc9e.lovable.app";
+
+export function redirectUri(_request?: Request) {
+  return `${CANONICAL_ORIGIN}/api/public/youtube/callback`;
+}
+
+export function requestHost(request: Request) {
+  return request.headers.get("x-forwarded-host") ?? new URL(request.url).host;
 }
 
 export const YT_SCOPES = [
