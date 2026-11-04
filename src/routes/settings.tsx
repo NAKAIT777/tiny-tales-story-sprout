@@ -28,7 +28,6 @@ const keys = [
 function SettingsPage() {
   const { data: stats, refetch } = useQuery({ queryKey: ["yt-stats"], queryFn: () => getChannelStats() });
   const connect = () => {
-    window.open("/api/public/youtube/connect", "_blank");
     toast("Finish connecting in the new tab, then press Refresh.");
   };
   return (
@@ -45,7 +44,11 @@ function SettingsPage() {
           </p>
         </div>
         <Button variant="outline" onClick={() => refetch()}>Refresh</Button>
-        <Button onClick={connect}>{stats?.connected ? "Reconnect" : "Connect channel"}</Button>
+        <Button asChild onClick={connect}>
+          <a href="/api/public/youtube/connect" target="_blank" rel="noopener noreferrer">
+            {stats?.connected ? "Reconnect" : "Connect channel"}
+          </a>
+        </Button>
       </div>
       <div className="rounded-2xl border bg-card p-5">
         <p className="mb-3 font-display text-lg font-semibold">Service keys</p>
