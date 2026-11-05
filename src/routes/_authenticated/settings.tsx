@@ -3,7 +3,10 @@ import { Youtube, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
 import { getChannelStats } from "@/lib/youtube.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -24,6 +27,41 @@ const keys = [
   { name: "Voiceover (text-to-speech)", desc: "e.g. ElevenLabs API key for soft narrator voices." },
   { name: "Visuals", desc: "Built in image generation for kid-friendly scenes." },
 ];
+
+function AccountCard() {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { data } = useQuery({
+    queryKey: ["account"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return null;
+      const { data: p } = await supabase.from("profiles").select("display_name").eq("id", data.user.id).maybeSingle();
+      return { id: data.user.id, email: data.user.email ?? "", name: p?.display_name ?? null };
+    },
+  });
+  useEffect(() => { if (data?.name) setName(data.name); }, [data?.name]);
+  const save = async () => {
+    if (!data) return;
+    setBusy(true);
+    const { error } = await supabase.from("profiles").upsert({ id: data.id, display_name: name.trim() || null });
+    setBusy(false);
+    if (error) return toast.error("Couldn't save your name. Please try again.");
+    toast.success("Name saved");
+    qc.invalidateQueries({ queryKey: ["account"] });
+  };
+  return (
+    <div className="rounded-2xl border bg-card p-5">
+      <p className="mb-1 font-display text-lg font-semibold">Your account</p>
+      <p className="mb-4 text-sm text-muted-foreground">{data?.email}</p>
+      <div className="flex gap-2">
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" maxLength={60} />
+        <Button onClick={save} disabled={busy}>Save</Button>
+      </div>
+    </div>
+  );
+}
 
 function SettingsPage() {
   const { data: stats, refetch } = useQuery({ queryKey: ["yt-stats"], queryFn: () => getChannelStats() });
@@ -50,6 +88,7 @@ function SettingsPage() {
           </a>
         </Button>
       </div>
+      <AccountCard />
       <div className="rounded-2xl border bg-card p-5">
         <p className="mb-3 font-display text-lg font-semibold">Service keys</p>
         <p className="mb-4 text-sm text-muted-foreground">Keys are stored securely on the server, never in the browser.</p>

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type ChannelStats = {
   connected: boolean;
@@ -8,7 +9,7 @@ export type ChannelStats = {
   videos?: number;
 };
 
-export const getChannelStats = createServerFn({ method: "GET" }).handler(async (): Promise<ChannelStats> => {
+export const getChannelStats = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async (): Promise<ChannelStats> => {
   const { getValidAccessToken } = await import("./youtube.server");
   const token = await getValidAccessToken();
   if (!token) return { connected: false };

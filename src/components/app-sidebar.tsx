@@ -1,12 +1,14 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Clapperboard, Library, CalendarDays, BarChart3, Settings } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LayoutDashboard, Clapperboard, Library, CalendarDays, BarChart3, Settings, LogOut, LogIn } from "lucide-react";
 import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarHeader,
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from "@/components/ui/sidebar";
+import { supabase } from "@/integrations/supabase/client";
 
 const items = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Video Studio", url: "/studio", icon: Clapperboard },
   { title: "Content Library", url: "/library", icon: Library },
   { title: "Publishing Calendar", url: "/calendar", icon: CalendarDays },
@@ -18,6 +20,25 @@ export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const { data: account } = useQuery({
+    queryKey: ["account"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return null;
+      const { data: p } = await supabase.from("profiles").select("display_name").eq("id", data.user.id).maybeSingle();
+      return { email: data.user.email ?? "", name: p?.display_name ?? null };
+    },
+  });
+
+  const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
 
   return (
     <Sidebar collapsible="icon">
@@ -45,6 +66,31 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          {account ? (
+            <>
+              {!collapsed && (
+                <div className="px-2 py-1 text-sm">
+                  <p className="truncate font-semibold">{account.name ?? "Creator"}</p>
+                  <p className="truncate text-xs text-muted-foreground">{account.email}</p>
+                </div>
+              )}
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={signOut} tooltip="Sign out">
+                  <LogOut className="h-4 w-4" /><span>Sign out</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </>
+          ) : (
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild tooltip="Sign in">
+                <Link to="/auth"><LogIn className="h-4 w-4" /><span>Sign in</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+        </SidebarMenu>
+      </SidebarFooter>
     </Sidebar>
   );
 }
