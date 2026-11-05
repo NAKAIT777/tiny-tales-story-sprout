@@ -1,0 +1,1033 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, useEffect, useRef } from "react";
+import { toast } from "sonner";
+import {
+  Sparkles,
+  Mic,
+  Image as ImageIcon,
+  Captions,
+  Play,
+  Pause,
+  RotateCcw,
+  Volume2,
+  Calendar,
+  Save,
+  CheckCircle2,
+  Plus,
+  Trash2,
+  Send,
+  Wand2,
+  Layers,
+  Baby,
+  Smile,
+  Clock,
+  Palette,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/page-header";
+import {
+  generateToddlerScript,
+  toddlerTopicList,
+  visualStyleOptions,
+  toneProfiles,
+  type ToddlerTopic,
+  type AgeGroup,
+  type NarratorTone,
+  type VisualStyle,
+  type ToddlerScript,
+  type ToddlerScene,
+} from "@/lib/toddler-ai";
+import { speechEngine } from "@/lib/speech-player";
+import { videoStore } from "@/lib/video-store";
+
+export const Route = createFileRoute("/_authenticated/studio")({
+  head: () => ({
+    meta: [
+      { title: "Video Studio — TinyTube Studio" },
+      { name: "description", content: "AI toddler script, voiceover, visuals, and 9:16 Shorts studio." },
+      { property: "og:title", content: "Video Studio — TinyTube Studio" },
+      { property: "og:description", content: "AI toddler script, voiceover, visuals, and 9:16 Shorts studio." },
+    ],
+  }),
+  component: StudioPage,
+});
+
+function StudioPage() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Video Studio"
+        subtitle="Turn toddler curriculum topics into automated 9:16 vertical Shorts with AI scripts, voices, and captions."
+      />
+      <Tabs defaultValue="single" className="w-full">
+        <TabsList className="mb-6 grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="single" className="gap-2">
+            <Sparkles className="h-4 w-4" /> Single Video Studio
+          </TabsTrigger>
+          <TabsTrigger value="bulk" className="gap-2">
+            <Layers className="h-4 w-4" /> Bulk Generator
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="single">
+          <SingleVideoStudio />
+        </TabsContent>
+        <TabsContent value="bulk">
+          <BulkVideoStudio />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function SingleVideoStudio() {
+  const [topic, setTopic] = useState<ToddlerTopic>("Animal sounds");
+  const [customIdea, setCustomIdea] = useState("");
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>("2-3 years");
+  const [tone, setTone] = useState<NarratorTone>("cheerful");
+  const [visualStyle, setVisualStyle] = useState<VisualStyle>("3d_pixar");
+  const [sceneCount, setSceneCount] = useState<number[]>([4]);
+  const [speed, setSpeed] = useState<number[]>([0.9]);
+  const [captions, setCaptions] = useState(true);
+  const [captionStyle, setCaptionStyle] = useState<"yellow" | "sky" | "rainbow" | "white">("yellow");
+
+  // Script state
+  const [script, setScript] = useState<ToddlerScript>(() =>
+    generateToddlerScript({ topic: "Animal sounds", tone: "cheerful", visualStyle: "3d_pixar", sceneCount: 4 }),
+  );
+  const [activeSceneIndex, setActiveSceneIndex] = useState(0);
+
+  // Playback state
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [activeWord, setActiveWord] = useState("");
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(10, 0, 0, 0);
+    return d.toISOString().slice(0, 16);
+  });
+
+  const activeScene = script.scenes[activeSceneIndex] ?? script.scenes[0]!;
+
+  // Handle generation
+  const handleGenerate = () => {
+    speechEngine.stop();
+    setIsPlaying(false);
+    const newScript = generateToddlerScript({
+      topic,
+      customIdea,
+      ageGroup,
+      tone,
+      visualStyle,
+      sceneCount: sceneCount[0] ?? 4,
+    });
+    setScript(newScript);
+    setActiveSceneIndex(0);
+    toast.success("New toddler Short script generated! 🎈", {
+      description: `Created ${newScript.scenes.length} scenes tailored for ${ageGroup}.`,
+    });
+  };
+
+  // Test voice audio
+  const handleTestVoice = () => {
+    const sampleLine = script.scenes[activeSceneIndex]?.voiceover || "Hello little friend! Let's learn together!";
+    toast.info("Testing narrator voice...", { description: sampleLine });
+    speechEngine.speak(sampleLine, {
+      rate: speed[0] ?? 0.9,
+      pitch: toneProfiles[tone].pitch,
+    });
+  };
+
+  // Play full 9:16 Shorts preview
+  const togglePlayPreview = async () => {
+    if (isPlaying) {
+      speechEngine.stop();
+      setIsPlaying(false);
+      return;
+    }
+
+    setIsPlaying(true);
+    let curIndex = activeSceneIndex;
+
+    const playScene = async (index: number) => {
+      if (index >= script.scenes.length) {
+        setIsPlaying(false);
+        setActiveSceneIndex(0);
+        return;
+      }
+
+      setActiveSceneIndex(index);
+      const sc = script.scenes[index];
+      if (!sc) return;
+
+      await speechEngine.speak(sc.voiceover, {
+        rate: speed[0] ?? 0.9,
+        pitch: toneProfiles[tone].pitch,
+        onWord: (word) => setActiveWord(word),
+      });
+
+      // Pause briefly between scenes
+      await new Promise((r) => setTimeout(r, 600));
+
+      if (isPlaying) {
+        curIndex++;
+        playScene(curIndex);
+      }
+    };
+
+    playScene(curIndex);
+  };
+
+  // Save to drafts
+  const handleSaveDraft = () => {
+    videoStore.save({
+      title: script.title,
+      topic: script.topic,
+      status: "draft",
+      emoji: script.emoji,
+      script,
+    });
+    toast.success("Saved to Drafts! 📝", {
+      description: "You can find and manage it in your Content Library.",
+    });
+  };
+
+  // Queue render
+  const handleQueueRender = () => {
+    videoStore.save({
+      title: script.title,
+      topic: script.topic,
+      status: "processing",
+      renderProgress: 15,
+      emoji: script.emoji,
+      script,
+    });
+    toast.success("Video queued for rendering! 🎬", {
+      description: "Visual assets, TTS voiceover, and 9:16 vertical render started. See Library.",
+    });
+  };
+
+  // Schedule video
+  const handleConfirmSchedule = () => {
+    videoStore.save({
+      title: script.title,
+      topic: script.topic,
+      status: "scheduled",
+      scheduledAt: new Date(scheduleDate).toISOString(),
+      emoji: script.emoji,
+      script,
+    });
+    setScheduleModalOpen(false);
+    toast.success("Scheduled for YouTube publishing! 🚀", {
+      description: `Will automatically publish via Vercel Cron on ${new Date(scheduleDate).toLocaleString()}.`,
+    });
+  };
+
+  // Update scene text
+  const updateScene = (index: number, field: keyof ToddlerScene, value: any) => {
+    const newScenes = [...script.scenes];
+    if (newScenes[index]) {
+      newScenes[index] = { ...newScenes[index]!, [field]: value };
+      setScript({ ...script, scenes: newScenes });
+    }
+  };
+
+  // Add scene
+  const addScene = () => {
+    const nextNum = script.scenes.length + 1;
+    const newScene: ToddlerScene = {
+      sceneNumber: nextNum,
+      voiceover: "Look at that! Can you say it with me? Great job!",
+      visualPrompt: `Delightful smiling characters dancing together, ${visualStyleOptions.find((v) => v.id === visualStyle)?.promptSuffix}`,
+      suggestedDurationSeconds: 8,
+      emoji: "✨",
+      bgColor: "from-sky-100 to-amber-100",
+    };
+    setScript({ ...script, scenes: [...script.scenes, newScene] });
+    setActiveSceneIndex(script.scenes.length);
+    toast.success(`Scene ${nextNum} added`);
+  };
+
+  // Remove scene
+  const removeScene = (index: number) => {
+    if (script.scenes.length <= 2) {
+      toast.error("Shorts need at least 2 scenes");
+      return;
+    }
+    const newScenes = script.scenes.filter((_, i) => i !== index);
+    setScript({ ...script, scenes: newScenes });
+    setActiveSceneIndex(Math.max(0, index - 1));
+  };
+
+  const selectedTopicData = toddlerTopicList.find((t) => t.topic === topic);
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+      {/* Left Column: Generator Controls & Scene-by-Scene Studio */}
+      <div className="space-y-6">
+        {/* Step 1: Prompt & Idea Configuration */}
+        <div className="space-y-4 rounded-3xl border bg-card p-6 shadow-sm">
+          <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Wand2 className="h-4 w-4" />
+              </span>
+              <h2 className="font-display text-lg font-bold">1. Toddler Topic & Audience Prompt</h2>
+            </div>
+            <Badge variant="secondary" className="gap-1">
+              <Baby className="h-3 w-3" /> ChinuTV Toddler Engine
+            </Badge>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Curriculum Topic</Label>
+              <Select value={topic} onValueChange={(v) => setTopic(v as ToddlerTopic)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {toddlerTopicList.map((t) => (
+                    <SelectItem key={t.topic} value={t.topic}>
+                      <span className="mr-2">{t.emoji}</span> {t.topic}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selectedTopicData && (
+                <p className="text-xs text-muted-foreground">{selectedTopicData.description}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>Custom Concept / Angle (Optional)</Label>
+              <Input
+                placeholder="e.g. Farm animals sound guessing game"
+                value={customIdea}
+                onChange={(e) => setCustomIdea(e.target.value)}
+              />
+              {selectedTopicData && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {selectedTopicData.sampleIdeas.slice(0, 2).map((idea) => (
+                    <button
+                      key={idea}
+                      type="button"
+                      onClick={() => setCustomIdea(idea)}
+                      className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] text-muted-foreground hover:bg-primary/10 hover:text-primary transition"
+                    >
+                      + {idea}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>Target Age Group</Label>
+              <Select value={ageGroup} onValueChange={(v) => setAgeGroup(v as AgeGroup)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1-2 years">1-2 Years (Sensory, Sounds & Peek-a-boo)</SelectItem>
+                  <SelectItem value="2-3 years">2-3 Years (Words, Actions & Bouncing)</SelectItem>
+                  <SelectItem value="3-5 years">3-5 Years (Phonics, Counting & Rhymes)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Visual Animation Style</Label>
+              <Select value={visualStyle} onValueChange={(v) => setVisualStyle(v as VisualStyle)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {visualStyleOptions.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {v.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid gap-4 pt-2 md:grid-cols-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>Narrator Tone</Label>
+                <button
+                  type="button"
+                  onClick={handleTestVoice}
+                  className="flex items-center gap-1 text-xs text-primary underline"
+                >
+                  <Volume2 className="h-3 w-3" /> Test
+                </button>
+              </div>
+              <Select value={tone} onValueChange={(v) => setTone(v as NarratorTone)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(toneProfiles).map(([key, item]) => (
+                    <SelectItem key={key} value={key}>
+                      <span className="mr-2">{item.emoji}</span> {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Pacing: {(speed[0] ?? 0.9).toFixed(2)}×</Label>
+              <Slider min={0.7} max={1.2} step={0.05} value={speed} onValueChange={setSpeed} />
+              <p className="text-[11px] text-muted-foreground">Gentle tempo suited for toddler comprehension</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Scene Count: {sceneCount[0]} scenes (~{(sceneCount[0] ?? 4) * 8}s)</Label>
+              <Slider min={3} max={5} step={1} value={sceneCount} onValueChange={setSceneCount} />
+              <p className="text-[11px] text-muted-foreground">Optimal duration for YouTube Shorts algorithm</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-2">
+                <Switch checked={captions} onCheckedChange={setCaptions} id="captions-toggle" />
+                <Label htmlFor="captions-toggle" className="cursor-pointer">
+                  <Captions className="inline h-4 w-4 mr-1 text-primary" /> Auto Bouncy Subtitles
+                </Label>
+              </div>
+              {captions && (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-muted-foreground">Color:</span>
+                  {(["yellow", "sky", "rainbow", "white"] as const).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setCaptionStyle(c)}
+                      className={`h-5 w-5 rounded-full border ${
+                        c === "yellow"
+                          ? "bg-amber-300"
+                          : c === "sky"
+                          ? "bg-sky-400"
+                          : c === "rainbow"
+                          ? "bg-gradient-to-r from-pink-400 to-amber-300"
+                          : "bg-white"
+                      } ${captionStyle === c ? "ring-2 ring-primary ring-offset-1" : ""}`}
+                      title={c}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <Button onClick={handleGenerate} size="lg" className="gap-2 shadow-pop">
+              <Sparkles className="h-4 w-4" /> Generate Toddler Short
+            </Button>
+          </div>
+        </div>
+
+        {/* Step 2: Scene-by-Scene Studio Pipeline */}
+        <div className="space-y-4 rounded-3xl border bg-card p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent/20 text-accent-foreground">
+                <Palette className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-bold">2. Storyboard & Scene Pipeline</h2>
+                <p className="text-xs text-muted-foreground">
+                  Fine-tune each scene's voiceover, visual prompts, and actions before publishing.
+                </p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={addScene} className="gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> Add Scene
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">
+              Short Title
+            </Label>
+            <Input
+              value={script.title}
+              onChange={(e) => setScript({ ...script, title: e.target.value })}
+              className="font-display text-lg font-semibold"
+            />
+          </div>
+
+          {/* Scene selector tabs */}
+          <div className="flex flex-wrap gap-2 pt-2">
+            {script.scenes.map((s, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => {
+                  setActiveSceneIndex(idx);
+                  speechEngine.stop();
+                  setIsPlaying(false);
+                }}
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                  activeSceneIndex === idx
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
+              >
+                <span>{s.emoji}</span>
+                <span>Scene {idx + 1}</span>
+                <span className="text-[10px] opacity-75">({s.suggestedDurationSeconds}s)</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Active scene editor */}
+          <div className="rounded-2xl border bg-muted/30 p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl">{activeScene.emoji}</span>
+                <span className="font-display font-bold text-base">Scene {activeSceneIndex + 1} Editor</span>
+                {activeScene.actionCue && (
+                  <Badge variant="outline" className="text-xs bg-card">
+                    💡 {activeScene.actionCue}
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    speechEngine.speak(activeScene.voiceover, {
+                      rate: speed[0] ?? 0.9,
+                      pitch: toneProfiles[tone].pitch,
+                    })
+                  }
+                  className="gap-1 text-xs"
+                >
+                  <Volume2 className="h-3.5 w-3.5" /> Hear Voiceover
+                </Button>
+                {script.scenes.length > 2 && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => removeScene(activeSceneIndex)}
+                    className="h-8 w-8 text-destructive"
+                    title="Delete scene"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-1 text-xs">
+                    <Mic className="h-3.5 w-3.5 text-primary" /> Narrator Voiceover Line
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground">
+                    {activeScene.voiceover.split(" ").length} words (~
+                    {Math.round(activeScene.voiceover.split(" ").length / 2.2)}s)
+                  </span>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={activeScene.voiceover}
+                  onChange={(e) => updateScene(activeSceneIndex, "voiceover", e.target.value)}
+                  placeholder="Clear, simple phrases with friendly tone..."
+                  className="bg-card"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-1 text-xs">
+                    <ImageIcon className="h-3.5 w-3.5 text-primary" /> AI Visual & Scene Prompt
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground">9:16 Vertical Style</span>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={activeScene.visualPrompt}
+                  onChange={(e) => updateScene(activeSceneIndex, "visualPrompt", e.target.value)}
+                  placeholder="Visual prompt details for AI generator..."
+                  className="bg-card text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+              <div className="flex items-center gap-4">
+                <span>⏱️ Suggested duration: {activeScene.suggestedDurationSeconds} seconds</span>
+                {activeScene.soundEffect && <span>🔊 SFX: {activeScene.soundEffect}</span>}
+              </div>
+              <div className="flex items-center gap-1">
+                <span>Emoji:</span>
+                {["🐥", "🐮", "🍎", "🌈", "⭐", "🎉", "🎈", "🧸"].map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => updateScene(activeSceneIndex, "emoji", em)}
+                    className="p-1 hover:scale-125 transition"
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+            <Button variant="outline" onClick={handleSaveDraft} className="gap-2">
+              <Save className="h-4 w-4" /> Save Draft
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setScheduleModalOpen(true)}
+              className="gap-2"
+            >
+              <Calendar className="h-4 w-4" /> Schedule Publish
+            </Button>
+            <Button onClick={handleQueueRender} className="gap-2 shadow-pop">
+              <Play className="h-4 w-4" /> Queue 9:16 Render
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Column: 9:16 Vertical Shorts Interactive Player Preview */}
+      <div className="self-start lg:sticky lg:top-6 space-y-3">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            9:16 Shorts Player Preview
+          </p>
+          <span className="text-xs text-muted-foreground font-mono">
+            Scene {activeSceneIndex + 1}/{script.scenes.length}
+          </span>
+        </div>
+
+        {/* 9:16 Phone Mockup */}
+        <div className="relative mx-auto aspect-[9/16] w-full max-w-[320px] overflow-hidden rounded-[2.5rem] border-[10px] border-zinc-900 bg-zinc-950 shadow-2xl">
+          {/* Top Speaker Notch */}
+          <div className="absolute top-2 inset-x-0 mx-auto h-4 w-28 rounded-full bg-zinc-900 z-30" />
+
+          {/* Scene Visual Canvas */}
+          <div
+            className={`relative flex h-full w-full flex-col justify-between p-5 bg-gradient-to-b ${
+              activeScene.bgColor || "from-sky-100 to-indigo-100"
+            } transition-all duration-700`}
+          >
+            {/* Top Channel Header Overlay */}
+            <div className="z-20 mt-4 flex items-center justify-between">
+              <div className="flex items-center gap-2 rounded-full bg-black/40 backdrop-blur-md px-2.5 py-1 text-white">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-xs">
+                  🧸
+                </span>
+                <span className="text-xs font-semibold">ChinuTV</span>
+              </div>
+              <Badge variant="outline" className="bg-black/40 text-white border-0 text-[10px]">
+                #Shorts
+              </Badge>
+            </div>
+
+            {/* Central Animated Scene Visual */}
+            <div className="z-10 flex flex-1 flex-col items-center justify-center text-center">
+              <div className="relative">
+                <div
+                  className={`grid h-36 w-36 place-items-center rounded-3xl bg-white/70 shadow-lg backdrop-blur-sm transition-transform duration-500 ${
+                    isPlaying ? "scale-110 animate-bounce" : "scale-100"
+                  }`}
+                >
+                  <span className="text-7xl">{activeScene.emoji}</span>
+                </div>
+                {isPlaying && (
+                  <span className="absolute -top-3 -right-3 text-3xl animate-ping">✨</span>
+                )}
+              </div>
+              <p className="mt-4 font-display text-lg font-bold text-zinc-900 drop-shadow-sm px-2">
+                {script.title}
+              </p>
+              {activeScene.actionCue && (
+                <span className="mt-2 inline-block rounded-full bg-primary/20 px-3 py-1 font-semibold text-xs text-primary-foreground backdrop-blur-sm">
+                  {activeScene.actionCue}
+                </span>
+              )}
+            </div>
+
+            {/* Right Side Shorts Chrome (Likes, Comments, Share) */}
+            <div className="absolute right-3 bottom-24 z-20 flex flex-col items-center gap-4 text-white drop-shadow-md">
+              <div className="flex flex-col items-center">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-black/40 backdrop-blur-md text-base">
+                  ❤️
+                </span>
+                <span className="text-[10px] font-bold">12K</span>
+              </div>
+              <div className="flex flex-col items-center">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-black/40 backdrop-blur-md text-base">
+                  💬
+                </span>
+                <span className="text-[10px] font-bold">340</span>
+              </div>
+              <div className="flex flex-col items-center">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-black/40 backdrop-blur-md text-base">
+                  🔗
+                </span>
+                <span className="text-[10px] font-bold">Share</span>
+              </div>
+            </div>
+
+            {/* Bottom Subtitle / Captions Overlay */}
+            {captions && (
+              <div className="relative z-20 mb-3 rounded-2xl bg-black/75 p-3 text-center shadow-lg backdrop-blur-md">
+                <p
+                  className={`font-display text-base font-bold leading-snug ${
+                    captionStyle === "yellow"
+                      ? "text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
+                      : captionStyle === "sky"
+                      ? "text-sky-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
+                      : captionStyle === "rainbow"
+                      ? "bg-gradient-to-r from-pink-400 via-amber-300 to-sky-300 bg-clip-text text-transparent"
+                      : "text-white"
+                  }`}
+                >
+                  {activeScene.voiceover}
+                </p>
+                {activeWord && isPlaying && (
+                  <span className="mt-1 inline-block text-[11px] text-amber-200 animate-pulse font-mono">
+                    🗣️ "{activeWord}"
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Player Controller Bar */}
+          <div className="absolute bottom-0 inset-x-0 z-30 flex items-center justify-between bg-zinc-900/90 px-4 py-2 backdrop-blur-md text-white">
+            <button
+              type="button"
+              onClick={togglePlayPreview}
+              className="flex items-center gap-1.5 text-xs font-semibold hover:text-primary transition"
+            >
+              {isPlaying ? (
+                <>
+                  <Pause className="h-4 w-4 text-amber-400 fill-amber-400" /> Pause
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4 text-emerald-400 fill-emerald-400" /> Play Short
+                </>
+              )}
+            </button>
+            <div className="flex items-center gap-1">
+              {script.scenes.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    setActiveSceneIndex(i);
+                    speechEngine.stop();
+                    setIsPlaying(false);
+                  }}
+                  className={`h-1.5 rounded-full transition-all ${
+                    activeSceneIndex === i ? "w-5 bg-primary" : "w-1.5 bg-zinc-600"
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="text-[10px] text-zinc-400 font-mono">
+              ~{script.totalDurationSeconds}s
+            </span>
+          </div>
+        </div>
+
+        {/* Quick helper note */}
+        <p className="text-center text-xs text-muted-foreground">
+          ✨ Press <strong>Play Short</strong> to audition the voiceover and auto-advance scenes.
+        </p>
+      </div>
+
+      {/* Scheduling Modal */}
+      <Dialog open={scheduleModalOpen} onOpenChange={setScheduleModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-primary" /> Schedule for YouTube Shorts
+            </DialogTitle>
+            <DialogDescription>
+              Set the exact date and time for Vercel Cron to auto-publish this video to ChinuTV.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Video Title</Label>
+              <Input value={script.title} readOnly className="bg-muted font-medium" />
+            </div>
+            <div className="space-y-2">
+              <Label>Publish Date & Time (Local Time)</Label>
+              <Input
+                type="datetime-local"
+                value={scheduleDate}
+                onChange={(e) => setScheduleDate(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Optimal toddler viewing windows: 10:00 AM (morning playtime) or 6:00 PM (dinner wind-down).
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + 1);
+                  d.setHours(10, 0, 0, 0);
+                  setScheduleDate(d.toISOString().slice(0, 16));
+                }}
+              >
+                Tomorrow 10 AM
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + 2);
+                  d.setHours(18, 0, 0, 0);
+                  setScheduleDate(d.toISOString().slice(0, 16));
+                }}
+              >
+                In 2 Days 6 PM
+              </Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setScheduleModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmSchedule} className="gap-1.5 shadow-pop">
+              <CheckCircle2 className="h-4 w-4" /> Confirm & Schedule
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function BulkVideoStudio() {
+  const [conceptCount, setConceptCount] = useState<number[]>([4]);
+  const [bulkTheme, setBulkTheme] = useState<ToddlerTopic>("Animal sounds");
+  const [concepts, setConcepts] = useState<ToddlerScript[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleGenerateBulk = () => {
+    setIsGenerating(true);
+    setTimeout(() => {
+      const topicObj = toddlerTopicList.find((t) => t.topic === bulkTheme);
+      const sampleIdeas = topicObj?.sampleIdeas || ["Part 1", "Part 2", "Part 3", "Part 4"];
+      const count = conceptCount[0] ?? 4;
+
+      const generated: ToddlerScript[] = [];
+      for (let i = 0; i < count; i++) {
+        const idea = sampleIdeas[i % sampleIdeas.length] || `${bulkTheme} Short #${i + 1}`;
+        generated.push(
+          generateToddlerScript({
+            topic: bulkTheme,
+            customIdea: idea,
+            ageGroup: "2-3 years",
+            tone: i % 2 === 0 ? "cheerful" : "sing",
+            sceneCount: 4,
+          }),
+        );
+      }
+
+      setConcepts(generated);
+      setIsGenerating(false);
+      toast.success(`${count} toddler video concepts generated in parallel! 🎈`);
+    }, 400);
+  };
+
+  const approveAllToLibrary = () => {
+    concepts.forEach((c) => {
+      videoStore.save({
+        title: c.title,
+        topic: c.topic,
+        status: "draft",
+        emoji: c.emoji,
+        script: c,
+      });
+    });
+    toast.success(`Approved all ${concepts.length} concepts to Content Library drafts! 📚`);
+  };
+
+  const scheduleNextWeek = () => {
+    const today = new Date();
+    concepts.forEach((c, idx) => {
+      const d = new Date(today);
+      d.setDate(d.getDate() + idx + 1);
+      d.setHours(10, 0, 0, 0);
+
+      videoStore.save({
+        title: c.title,
+        topic: c.topic,
+        status: "scheduled",
+        scheduledAt: d.toISOString(),
+        emoji: c.emoji,
+        script: c,
+      });
+    });
+    toast.success(`Scheduled ${concepts.length} Shorts sequentially at 10 AM daily! 📅`, {
+      description: "View them on your Publishing Calendar.",
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-3xl border bg-card p-6 shadow-sm space-y-4">
+        <div className="flex items-center gap-2 border-b pb-3">
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Layers className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="font-display text-lg font-bold">Parallel Toddler Content Generator</h2>
+            <p className="text-xs text-muted-foreground">
+              Generate an entire week of YouTube Shorts concepts across your channel's curriculum.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="space-y-2">
+            <Label>Curriculum Theme Pack</Label>
+            <Select value={bulkTheme} onValueChange={(v) => setBulkTheme(v as ToddlerTopic)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {toddlerTopicList.map((t) => (
+                  <SelectItem key={t.topic} value={t.topic}>
+                    <span className="mr-2">{t.emoji}</span> {t.topic}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Number of Shorts to Generate: {conceptCount[0]}</Label>
+            <Slider min={2} max={8} step={1} value={conceptCount} onValueChange={setConceptCount} />
+            <p className="text-[11px] text-muted-foreground">Generate 2 to 8 ready-to-publish concepts</p>
+          </div>
+
+          <div className="flex items-end">
+            <Button
+              onClick={handleGenerateBulk}
+              disabled={isGenerating}
+              size="lg"
+              className="w-full gap-2 shadow-pop"
+            >
+              <Sparkles className="h-4 w-4" /> Generate {conceptCount[0]} Concepts
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {concepts.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-display text-lg font-bold">
+              Review Generated Batch ({concepts.length} Shorts)
+            </h3>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={approveAllToLibrary}>
+                Save All as Drafts
+              </Button>
+              <Button size="sm" onClick={scheduleNextWeek} className="gap-1.5 shadow-pop">
+                <Calendar className="h-4 w-4" /> Auto-Schedule Daily at 10 AM
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {concepts.map((c, idx) => (
+              <div
+                key={c.id}
+                className="group relative flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-sm hover:shadow-md transition"
+              >
+                <div className="space-y-3">
+                  <div className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-gradient-to-b from-sky-100 to-indigo-100 p-4 flex flex-col justify-between text-center">
+                    <span className="self-end rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-white">
+                      #{idx + 1}
+                    </span>
+                    <span className="text-6xl animate-bounce">{c.emoji}</span>
+                    <div className="rounded-lg bg-black/60 p-2 text-white text-[11px] line-clamp-2">
+                      {c.scenes[0]?.voiceover}
+                    </div>
+                  </div>
+
+                  <div>
+                    <Badge variant="secondary" className="text-[11px]">
+                      {c.topic}
+                    </Badge>
+                    <h4 className="mt-1 font-semibold text-sm line-clamp-1">{c.title}</h4>
+                    <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                      {c.scenes[1]?.voiceover}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex gap-2 border-t pt-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 text-xs"
+                    onClick={() => {
+                      setConcepts(concepts.filter((_, i) => i !== idx));
+                      toast("Concept discarded");
+                    }}
+                  >
+                    Discard
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1 text-xs"
+                    onClick={() => {
+                      videoStore.save({
+                        title: c.title,
+                        topic: c.topic,
+                        status: "draft",
+                        emoji: c.emoji,
+                        script: c,
+                      });
+                      toast.success(`"${c.title}" approved to Library!`);
+                    }}
+                  >
+                    Approve
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
