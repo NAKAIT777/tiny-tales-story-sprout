@@ -41,13 +41,15 @@ function AccountCard() {
       return { id: data.user.id, email: data.user.email ?? "", name: p?.display_name ?? null };
     },
   });
-  useEffect(() => { if (data?.name) setName(data.name); }, [data?.name]);
+  useEffect(() => {
+    if (data?.name) setName(data.name);
+  }, [data?.name]);
   const save = async () => {
     if (!data) return;
     setBusy(true);
-    const { error } = await supabase.from("profiles").upsert({ id: data.id, display_name: name.trim() || null });
+    const { error } = await supabase.from("profiles").update({ display_name: name.trim() || null }).eq("id", data.id);
     setBusy(false);
-    if (error) return toast.error("Couldn't save your name. Please try again.");
+    if (error) { toast.error("Couldn't save your name. Please try again."); return; }
     toast.success("Name saved");
     qc.invalidateQueries({ queryKey: ["account"] });
   };
