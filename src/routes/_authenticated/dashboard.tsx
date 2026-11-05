@@ -4,7 +4,8 @@ import { Sparkles, CalendarPlus, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { StatCard, fmt } from "@/components/page-header";
-import { channelMetrics as m, sampleVideos, viewTrend } from "@/lib/sample-data";
+import { ChannelNotice } from "@/components/channel-notice";
+import { summarize, useChannel } from "@/lib/use-channel";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -19,12 +20,13 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function Dashboard() {
-  const recent = sampleVideos.filter((v) => v.status === "published");
+  const { data, isLoading } = useChannel();
+  const m = summarize(data);
   return (
     <div className="space-y-8">
       <section className="rounded-3xl bg-hero p-8 text-primary-foreground shadow-pop">
-        <h1 className="text-4xl font-semibold">Good morning! ☀️</h1>
-        <p className="mt-2 max-w-xl opacity-90">2 Shorts go live this week. Make a new one in minutes.</p>
+        <h1 className="text-4xl font-semibold">Hello{data?.title ? `, ${data.title}` : ""}! ☀️</h1>
+        <p className="mt-2 max-w-xl opacity-90">Make a new toddler Short in minutes.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Button asChild variant="secondary"><Link to="/studio"><Sparkles /> New video</Link></Button>
           <Button asChild variant="secondary"><Link to="/studio"><Layers /> Bulk generate</Link></Button>
@@ -32,42 +34,50 @@ function Dashboard() {
         </div>
       </section>
 
+      <ChannelNotice data={data} loading={isLoading} />
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Views today" value={fmt(m.today)} hint="+13% vs yesterday" />
-        <StatCard label="Last 7 days" value={fmt(m.last7)} />
-        <StatCard label="Subscribers" value={fmt(m.subscribers)} hint={`+${fmt(m.subGrowth30)} this month`} />
+        <StatCard label="Total views" value={fmt(m.total)} />
+        <StatCard label="Last 7 days" value={m.hasDaily ? fmt(m.last7) : "—"} />
+        <StatCard label="Subscribers" value={fmt(m.subscribers)} hint={m.hasDaily ? `+${fmt(m.subGrowth30)} in 30 days` : undefined} />
         <StatCard label="Avg views / video" value={fmt(m.avgViewsPerVideo)} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border bg-card p-5 lg:col-span-2">
           <h2 className="mb-4 text-xl font-semibold">Views, last 30 days</h2>
-          <ChartContainer config={{ views: { label: "Views", color: "var(--chart-1)" } }} className="h-64 w-full">
-            <AreaChart data={viewTrend}>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
-              <YAxis tickLine={false} axisLine={false} width={48} />
-              <ChartTooltip content={<ChartTooltipContent />} />
-              <Area dataKey="views" type="monotone" stroke="var(--color-views)" fill="var(--color-views)" fillOpacity={0.25} strokeWidth={3} />
-            </AreaChart>
-          </ChartContainer>
+          {m.hasDaily ? (
+            <ChartContainer config={{ views: { label: "Views", color: "var(--chart-1)" } }} className="h-64 w-full">
+              <AreaChart data={m.trend}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
+                <YAxis tickLine={false} axisLine={false} width={48} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <Area dataKey="views" type="monotone" stroke="var(--color-views)" fill="var(--color-views)" fillOpacity={0.25} strokeWidth={3} />
+              </AreaChart>
+            </ChartContainer>
+          ) : (
+            <p className="text-sm text-muted-foreground">No daily data yet.</p>
+          )}
         </div>
         <div className="rounded-2xl border bg-card p-5">
-          <h2 className="mb-4 text-xl font-semibold">Recent Shorts</h2>
+          <h2 className="mb-4 text-xl font-semibold">Recent uploads</h2>
           <ul className="space-y-3">
-            {recent.map((v) => (
-              <li key={v.id} className="flex items-center gap-3">
-                <span className="grid h-12 w-9 place-items-center rounded-lg bg-phone text-xl">{v.emoji}</span>
-                <div className="flex-1">
-                  <p className="font-semibold leading-tight">{v.title}</p>
-                  <p className="text-xs text-muted-foreground">{fmt(v.views ?? 0)} views</p>
-                </div>
+            {m.recent.map((v) => (
+              <li key={v.id}>
+                <a href={`https://youtu.be/${v.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-3">
+                  {v.thumb && <img src={v.thumb} alt="" className="h-12 w-20 rounded-lg object-cover" />}
+                  <div className="flex-1">
+                    <p className="line-clamp-2 font-semibold leading-tight">{v.title}</p>
+                    <p className="text-xs text-muted-foreground">{fmt(v.views)} views</p>
+                  </div>
+                </a>
               </li>
             ))}
+            {!m.recent.length && <p className="text-sm text-muted-foreground">No videos yet.</p>}
           </ul>
         </div>
       </div>
     </div>
   );
 }
-
