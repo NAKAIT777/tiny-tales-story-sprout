@@ -63,10 +63,17 @@ export const Route = createFileRoute("/api/public/youtube/callback")({
 
         const item = ch.items?.[0];
 
-        try {
-          if (process.env["SUPABASE_URL"] && process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+        // Save tokens to Supabase
+        let dbError: string | null = null;
+        if (!process.env["SUPABASE_URL"] || !process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+          dbError = `Missing env vars: ${[
+            !process.env["SUPABASE_URL"] ? "SUPABASE_URL" : "",
+            !process.env["SUPABASE_SERVICE_ROLE_KEY"] ? "SUPABASE_SERVICE_ROLE_KEY" : "",
+          ].filter(Boolean).join(", ")}. Add them in Vercel → Project → Settings → Environment Variables, then redeploy.`;
+        } else {
+          try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            await supabaseAdmin.from("youtube_connection").upsert({
+            const { error } = await supabaseAdmin.from("youtube_connection").upsert({
               id: 1,
               access_token: t.access_token,
               refresh_token: t.refresh_token ?? null,
@@ -75,9 +82,34 @@ export const Route = createFileRoute("/api/public/youtube/callback")({
               channel_title: item?.snippet.title ?? null,
               updated_at: new Date().toISOString(),
             });
+            if (error) {
+              dbError = `Supabase upsert error: ${error.message}. The youtube_connection table may not exist — run the SQL migration in Supabase SQL Editor.`;
+            }
+          } catch (dbErr: any) {
+            dbError = String(dbErr?.message ?? dbErr);
           }
-        } catch (dbErr) {
-          console.warn("Could not save to Supabase youtube_connection table:", dbErr);
+        }
+
+        if (dbError) {
+          console.error("YouTube callback DB save failed:", dbError);
+          return new Response(
+            `<html>
+              <head><title>YouTube Connection</title></head>
+              <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:48px 24px;text-align:center;background:#f8fafc;color:#0f172a;">
+                <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:24px;padding:36px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.06);border:1px solid #e2e8f0;">
+                  <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
+                  <h2 style="font-size:20px;margin:0 0 12px;font-weight:700;">Google Sign-In Succeeded, But Token Save Failed</h2>
+                  <p style="color:#64748b;font-size:14px;margin:0 0 16px;">Your channel <strong>${item?.snippet.title ?? "ChinuTV"}</strong> was authenticated, but we couldn't save the connection to the database.</p>
+                  <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:16px;text-align:left;margin-bottom:20px;">
+                    <p style="font-size:12px;font-family:monospace;color:#dc2626;margin:0;word-break:break-all;">${dbError}</p>
+                  </div>
+                  <p style="font-size:13px;color:#64748b;margin:0 0 20px;">Fix the issue above, then click <strong>Connect YouTube</strong> in Settings again.</p>
+                  <a href="/settings" style="display:inline-block;background:#f97316;color:#fff;font-weight:600;text-decoration:none;padding:12px 24px;border-radius:12px;font-size:14px;">Return to Settings</a>
+                </div>
+              </body>
+            </html>`,
+            { headers: { "content-type": "text/html; charset=utf-8" }, status: 200 },
+          );
         }
 
         return page(`Connected to ${item?.snippet.title ?? "ChinuTV"} ✅`, true);
