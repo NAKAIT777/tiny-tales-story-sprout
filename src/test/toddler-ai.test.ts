@@ -4,17 +4,46 @@ import {
   toddlerTopicList,
   visualStyleOptions,
   toneProfiles,
+  trendingConceptsList,
 } from "@/lib/toddler-ai";
 
 describe("Toddler AI Generator Engine", () => {
-  it("provides comprehensive toddler curriculum topics", () => {
-    expect(toddlerTopicList.length).toBeGreaterThanOrEqual(7);
+  it("provides comprehensive toddler curriculum topics including Beach & Ocean", () => {
+    expect(toddlerTopicList.length).toBeGreaterThanOrEqual(10);
     const topics = toddlerTopicList.map((t) => t.topic);
+    expect(topics).toContain("Beach & Ocean Stories");
+    expect(topics).toContain("Cute Moral Tales & Kahani");
+    expect(topics).toContain("Vehicles & Rescue Heroes");
     expect(topics).toContain("Animal sounds");
     expect(topics).toContain("Counting 1 to 10");
-    expect(topics).toContain("Phonics");
-    expect(topics).toContain("Colors");
-    expect(topics).toContain("Nursery rhymes");
+  });
+
+  it("generates a Beach Story for Kids matching ChinuTV reference format with bilingual title", () => {
+    const script = generateToddlerScript({
+      topic: "Beach & Ocean Stories",
+      customIdea: "Baby sea turtle",
+      language: "bilingual",
+      ageGroup: "2-3 years",
+      tone: "cheerful",
+      visualStyle: "3d_pixar",
+      sceneCount: 4,
+    });
+
+    expect(script.topic).toBe("Beach & Ocean Stories");
+    expect(script.suggestedTitle).toContain("Beach Story");
+    expect(script.suggestedTitle).toContain("बच्चों के लिए कहानी");
+    expect(script.hashtags).toContain("#BeachStory");
+    expect(script.scenes.length).toBe(4);
+    expect(script.scenes[0]!.visualPrompt).toContain("9:16");
+    expect(script.scenes[0]!.voiceover).toBeTruthy();
+  });
+
+  it("provides trending concepts list with hooks and badges", () => {
+    expect(trendingConceptsList.length).toBeGreaterThanOrEqual(5);
+    const beach = trendingConceptsList.find((c) => c.topic === "Beach & Ocean Stories");
+    expect(beach).toBeDefined();
+    expect(beach?.hookLine).toBeTruthy();
+    expect(beach?.whyItTrends).toBeTruthy();
   });
 
   it("generates an Animal sounds toddler script with appropriate scenes and 9:16 prompts", () => {

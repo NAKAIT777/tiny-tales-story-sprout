@@ -22,6 +22,10 @@ import {
   Smile,
   Clock,
   Palette,
+  Flame,
+  Globe,
+  Shuffle,
+  Lightbulb,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,12 +43,15 @@ import {
   toddlerTopicList,
   visualStyleOptions,
   toneProfiles,
+  trendingConceptsList,
   type ToddlerTopic,
   type AgeGroup,
   type NarratorTone,
   type VisualStyle,
+  type LanguageMode,
   type ToddlerScript,
   type ToddlerScene,
+  type TrendingConcept,
 } from "@/lib/toddler-ai";
 import { speechEngine } from "@/lib/speech-player";
 import { videoStore } from "@/lib/video-store";
@@ -89,19 +96,28 @@ function StudioPage() {
 }
 
 function SingleVideoStudio() {
-  const [topic, setTopic] = useState<ToddlerTopic>("Animal sounds");
+  const [topic, setTopic] = useState<ToddlerTopic>("Beach & Ocean Stories");
   const [customIdea, setCustomIdea] = useState("");
   const [ageGroup, setAgeGroup] = useState<AgeGroup>("2-3 years");
   const [tone, setTone] = useState<NarratorTone>("cheerful");
   const [visualStyle, setVisualStyle] = useState<VisualStyle>("3d_pixar");
+  const [language, setLanguage] = useState<LanguageMode>("bilingual");
+  const [selectedTrendingId, setSelectedTrendingId] = useState<string>("beach_turtle");
   const [sceneCount, setSceneCount] = useState<number[]>([4]);
   const [speed, setSpeed] = useState<number[]>([0.9]);
   const [captions, setCaptions] = useState(true);
   const [captionStyle, setCaptionStyle] = useState<"yellow" | "sky" | "rainbow" | "white">("yellow");
 
-  // Script state
+  // Script state initialized with a trending Beach Story matching @Chinu__tvids
   const [script, setScript] = useState<ToddlerScript>(() =>
-    generateToddlerScript({ topic: "Animal sounds", tone: "cheerful", visualStyle: "3d_pixar", sceneCount: 4 }),
+    generateToddlerScript({
+      topic: "Beach & Ocean Stories",
+      customIdea: "Baby sea turtle learns to crawl to the ocean with a friendly crab",
+      tone: "cheerful",
+      visualStyle: "3d_pixar",
+      language: "bilingual",
+      sceneCount: 4,
+    }),
   );
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
 
@@ -118,6 +134,39 @@ function SingleVideoStudio() {
 
   const activeScene = script.scenes[activeSceneIndex] ?? script.scenes[0]!;
 
+  // 1-Click apply a curated trending concept
+  const applyTrendingConcept = (concept: TrendingConcept) => {
+    setSelectedTrendingId(concept.id);
+    setTopic(concept.topic);
+    setCustomIdea(concept.customIdea);
+    setLanguage(concept.language);
+    setTone(concept.suggestedTone);
+    setVisualStyle(concept.suggestedStyle);
+
+    speechEngine.stop();
+    setIsPlaying(false);
+    const newScript = generateToddlerScript({
+      topic: concept.topic,
+      customIdea: concept.customIdea,
+      ageGroup,
+      tone: concept.suggestedTone,
+      visualStyle: concept.suggestedStyle,
+      language: concept.language,
+      sceneCount: sceneCount[0] ?? 4,
+    });
+    setScript(newScript);
+    setActiveSceneIndex(0);
+    toast.success(`Loaded "${concept.title}"! 🔥`, {
+      description: concept.whyItTrends,
+    });
+  };
+
+  const handleSurpriseMe = () => {
+    const remaining = trendingConceptsList.filter((c) => c.id !== selectedTrendingId);
+    const pick = remaining[Math.floor(Math.random() * remaining.length)] ?? trendingConceptsList[0]!;
+    applyTrendingConcept(pick);
+  };
+
   // Handle generation
   const handleGenerate = () => {
     speechEngine.stop();
@@ -128,12 +177,13 @@ function SingleVideoStudio() {
       ageGroup,
       tone,
       visualStyle,
+      language,
       sceneCount: sceneCount[0] ?? 4,
     });
     setScript(newScript);
     setActiveSceneIndex(0);
     toast.success("New toddler Short script generated! 🎈", {
-      description: `Created ${newScript.scenes.length} scenes tailored for ${ageGroup}.`,
+      description: `Created ${newScript.scenes.length} scenes tailored for ${ageGroup} (${language}).`,
     });
   };
 
@@ -274,6 +324,69 @@ function SingleVideoStudio() {
     <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
       {/* Left Column: Generator Controls & Scene-by-Scene Studio */}
       <div className="space-y-6">
+        {/* Trending Viral Concepts Quick Bar (Reference Video Aligned) */}
+        <div className="space-y-3 rounded-3xl border border-amber-200/70 bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-rose-500/10 p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/50 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-orange-500 text-white shadow-sm">
+                <Flame className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="font-display text-sm font-bold flex items-center gap-1.5">
+                  2026 YouTube Kids Trending Concepts
+                  <Badge variant="secondary" className="text-[10px] bg-orange-100 text-orange-700">High Retention</Badge>
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Pre-optimized for Shorts algorithm, bilingual SEO & toddler engagement (inspired by your Beach Story video!).
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSurpriseMe}
+              className="gap-1.5 bg-background text-xs shadow-sm hover:bg-orange-50 hover:text-orange-600 border-orange-200"
+            >
+              <Shuffle className="h-3.5 w-3.5 text-orange-500" /> Surprise Me
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            {trendingConceptsList.map((concept) => {
+              const isSelected = selectedTrendingId === concept.id;
+              return (
+                <button
+                  key={concept.id}
+                  type="button"
+                  onClick={() => applyTrendingConcept(concept)}
+                  className={`flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-medium transition shadow-sm border ${
+                    isSelected
+                      ? "bg-orange-600 text-white border-orange-600 shadow-md ring-2 ring-orange-300"
+                      : "bg-card text-foreground hover:border-orange-300 hover:bg-orange-50/50"
+                  }`}
+                >
+                  <span>{concept.badge}</span>
+                  <span className="font-semibold">{concept.title.split("|")[0]?.trim()}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Concept Explanation */}
+          {trendingConceptsList.find((c) => c.id === selectedTrendingId) && (
+            <div className="rounded-xl bg-background/80 p-2.5 text-xs text-muted-foreground flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border border-orange-200/40">
+              <span className="flex items-center gap-1.5 text-foreground font-medium">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                <span className="text-amber-800 font-semibold">Hook:</span> "{trendingConceptsList.find((c) => c.id === selectedTrendingId)?.hookLine}"
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {trendingConceptsList.find((c) => c.id === selectedTrendingId)?.whyItTrends}
+              </span>
+            </div>
+          )}
+        </div>
+
         {/* Step 1: Prompt & Idea Configuration */}
         <div className="space-y-4 rounded-3xl border bg-card p-6 shadow-sm">
           <div className="flex items-center justify-between border-b pb-3">
@@ -311,7 +424,7 @@ function SingleVideoStudio() {
             <div className="space-y-2">
               <Label>Custom Concept / Angle (Optional)</Label>
               <Input
-                placeholder="e.g. Farm animals sound guessing game"
+                placeholder="e.g. Baby sea turtle and friendly crab adventure"
                 value={customIdea}
                 onChange={(e) => setCustomIdea(e.target.value)}
               />
@@ -359,6 +472,38 @@ function SingleVideoStudio() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5 text-primary" /> Channel Language & SEO Style
+                </Label>
+                <span className="text-[10px] text-muted-foreground font-semibold">Matches @Chinu__tvids</span>
+              </div>
+              <Select value={language} onValueChange={(v) => setLanguage(v as LanguageMode)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bilingual">
+                    🇮🇳 Bilingual (English + Hindi / Hinglish) — Recommended for ChinuTV (Highest Reach)
+                  </SelectItem>
+                  <SelectItem value="english">
+                    🇺🇸 English (Global YouTube Kids) — Universal Nursery & Preschool
+                  </SelectItem>
+                  <SelectItem value="hindi">
+                    🌸 Hindi (प्यारी कहानियाँ और सीख) — Pure Hindi Toddler Stories
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                {language === "bilingual"
+                  ? "Generates high-CTR dual titles (e.g. 'Beach Story! 🏖️ | बच्चों के लिए कहानी') and interactive Hindi/English audio cues toddlers love."
+                  : language === "hindi"
+                  ? "Generates sweet Hindi rhymes, stories, and keywords (#BachonKiKahani #HindiRhymes)."
+                  : "Generates clear standard English narration with global phonics and rhyme cues."}
+              </p>
             </div>
           </div>
 
