@@ -87,6 +87,8 @@ function AccountCard() {
 
 function SettingsPage() {
   const { data: stats, refetch, isFetching } = useQuery({ queryKey: ["yt-stats"], queryFn: () => getChannelStats() });
+  const ytConnected = !!stats?.connected;
+  const ytTitle = stats?.title || "ChinuTV";
 
   // Stored API keys state (stored securely in localStorage and Supabase channel_settings)
   const [keys, setKeys] = useState(() => {
@@ -162,7 +164,7 @@ function SettingsPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-display text-lg font-bold">YouTube Channel Connection</h3>
-                {stats?.connected ? (
+                {ytConnected ? (
                   <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700 gap-1 text-xs">
                     <CheckCircle2 className="h-3 w-3" /> Connected
                   </Badge>
@@ -185,29 +187,29 @@ function SettingsPage() {
             <Button asChild size="sm" className="gap-1.5 shadow-pop">
               <a href="/api/public/youtube/connect" target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-3.5 w-3.5" />
-                {stats?.connected ? "Reconnect Channel" : "Connect YouTube"}
+                {ytConnected ? "Reconnect Channel" : "Connect YouTube"}
               </a>
             </Button>
           </div>
         </div>
 
-        {stats?.connected ? (
+        {ytConnected ? (
           <div className="grid gap-3 sm:grid-cols-4 rounded-2xl bg-muted/40 p-4 text-center">
             <div>
               <p className="text-xs text-muted-foreground">Title</p>
-              <p className="font-display font-bold text-sm truncate">{stats.title || "ChinuTV"}</p>
+              <p className="font-display font-bold text-sm truncate">{ytTitle}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Subscribers</p>
-              <p className="font-display font-bold text-sm">{(stats.subscribers ?? 0).toLocaleString()}</p>
+              <p className="font-display font-bold text-sm">{(stats?.subscribers ?? 0).toLocaleString()}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Total Views</p>
-              <p className="font-display font-bold text-sm">{(stats.views ?? 0).toLocaleString()}</p>
+              <p className="font-display font-bold text-sm">{(stats?.views ?? 0).toLocaleString()}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Total Videos</p>
-              <p className="font-display font-bold text-sm">{stats.videos ?? 0}</p>
+              <p className="font-display font-bold text-sm">{stats?.videos ?? 0}</p>
             </div>
           </div>
         ) : (

@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { getRequest } from "@tanstack/react-start/server";
 
 export type ChannelStats = {
   connected: boolean;
@@ -9,9 +9,10 @@ export type ChannelStats = {
   videos?: number;
 };
 
-export const getChannelStats = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async (): Promise<ChannelStats> => {
+export const getChannelStats = createServerFn({ method: "GET" }).handler(async (): Promise<ChannelStats> => {
   const { getValidAccessToken } = await import("./youtube.server");
-  const token = await getValidAccessToken();
+  const request = getRequest();
+  const token = await getValidAccessToken(request);
   if (!token) return { connected: false };
   const r = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true", {
     headers: { authorization: `Bearer ${token}` },
@@ -49,9 +50,10 @@ function isoDur(s: string) {
   return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
 }
 
-export const getChannelOverview = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async (): Promise<ChannelOverview> => {
+export const getChannelOverview = createServerFn({ method: "GET" }).handler(async (): Promise<ChannelOverview> => {
   const { getValidAccessToken } = await import("./youtube.server");
-  const token = await getValidAccessToken();
+  const request = getRequest();
+  const token = await getValidAccessToken(request);
   if (!token) return { connected: false, videos: [], daily: [] };
   const h = { headers: { authorization: `Bearer ${token}` } };
   const cr = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&mine=true", h);
