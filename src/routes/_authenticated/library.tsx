@@ -27,7 +27,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { PageHeader, fmt } from "@/components/page-header";
 import { useVideoStore, type StoredVideo, type VideoStatus } from "@/lib/video-store";
-import { speechEngine } from "@/lib/speech-player";
+import { ToddlerVideoStage } from "@/components/toddler-video-stage";
+import { toddlerAudio } from "@/lib/toddler-audio";
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -89,23 +90,25 @@ function LibraryPage() {
     setSelectedVideo(v);
     setActivePreviewScene(0);
     setIsPlayingPreview(false);
-    speechEngine.stop();
+    toddlerAudio.stopAll();
     setPreviewModalOpen(true);
   };
 
   const togglePreviewAudio = async () => {
     if (!selectedVideo) return;
     if (isPlayingPreview) {
-      speechEngine.stop();
+      toddlerAudio.stopAll();
       setIsPlayingPreview(false);
       return;
     }
 
     setIsPlayingPreview(true);
+    toddlerAudio.startBackgroundMusic("cheerful");
     const scenes = selectedVideo.script?.scenes || [];
 
     const playScene = async (idx: number) => {
       if (idx >= scenes.length) {
+        toddlerAudio.stopAll();
         setIsPlayingPreview(false);
         setActivePreviewScene(0);
         return;
@@ -114,8 +117,9 @@ function LibraryPage() {
       const scene = scenes[idx];
       if (!scene) return;
 
-      await speechEngine.speak(scene.voiceover, { rate: 0.9 });
-      await new Promise((r) => setTimeout(r, 600));
+      toddlerAudio.playSoundEffect("pop");
+      await toddlerAudio.speakKidsNarration(scene.voiceover, "sunny");
+      await new Promise((r) => setTimeout(r, 650));
 
       if (isPlayingPreview) {
         playScene(idx + 1);
@@ -427,7 +431,7 @@ function LibraryPage() {
         open={previewModalOpen}
         onOpenChange={(open) => {
           if (!open) {
-            speechEngine.stop();
+            toddlerAudio.stopAll();
             setIsPlayingPreview(false);
           }
           setPreviewModalOpen(open);
@@ -436,55 +440,28 @@ function LibraryPage() {
         <DialogContent className="sm:max-w-md p-0 overflow-hidden bg-zinc-950 border-zinc-800 text-white">
           {selectedVideo && (
             <div className="relative flex flex-col h-[640px] w-full">
-              {/* Top Bar */}
-              <div className="z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-xs">
-                    🧸
-                  </span>
-                  <div>
-                    <p className="text-xs font-bold leading-tight">ChinuTV</p>
-                    <p className="text-[10px] text-zinc-400">@Chinu__tvids</p>
-                  </div>
-                </div>
-                <Badge variant="outline" className="border-white/20 text-white text-[10px]">
-                  {selectedVideo.topic}
-                </Badge>
-              </div>
-
-              {/* Central Video Viewport */}
-              <div
-                className={`relative flex-1 flex flex-col justify-between p-6 bg-gradient-to-b ${
-                  selectedVideo.script?.scenes?.[activePreviewScene]?.bgColor ||
-                  "from-sky-200 via-indigo-100 to-amber-100"
-                } transition-all duration-500`}
-              >
-                <div className="flex-1 flex flex-col items-center justify-center text-center">
-                  <div
-                    className={`grid h-36 w-36 place-items-center rounded-3xl bg-white/70 shadow-2xl backdrop-blur-md transition-transform duration-500 ${
-                      isPlayingPreview ? "scale-110 animate-bounce" : "scale-100"
-                    }`}
-                  >
-                    <span className="text-7xl">
-                      {selectedVideo.script?.scenes?.[activePreviewScene]?.emoji || selectedVideo.emoji}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 font-display text-xl font-bold text-zinc-950 px-2 drop-shadow-sm">
-                    {selectedVideo.title}
-                  </h3>
-                </div>
-
-                {/* Subtitle Box */}
-                <div className="z-10 rounded-2xl bg-black/80 p-3.5 text-center backdrop-blur-md border border-white/10 shadow-xl">
-                  <p className="font-display text-base font-bold text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-                    {selectedVideo.script?.scenes?.[activePreviewScene]?.voiceover ||
-                      "Learning fun on ChinuTV!"}
-                  </p>
-                </div>
+              {/* Full Living Toddler Video Stage */}
+              <div className="relative flex-1 w-full overflow-hidden">
+                <ToddlerVideoStage
+                  scene={
+                    selectedVideo.script?.scenes?.[activePreviewScene] || {
+                      sceneNumber: 1,
+                      voiceover: selectedVideo.title,
+                      visualPrompt: "Smiling toddler characters playing together",
+                      suggestedDurationSeconds: 8,
+                      emoji: selectedVideo.emoji,
+                    }
+                  }
+                  topic={(selectedVideo.topic as any) || "Beach & Ocean Stories"}
+                  title={selectedVideo.title}
+                  isPlaying={isPlayingPreview}
+                  captionsEnabled={true}
+                  captionStyle="yellow"
+                />
               </div>
 
               {/* Bottom Controller */}
-              <div className="z-20 bg-zinc-900 p-4 space-y-3">
+              <div className="z-20 bg-zinc-900/95 p-4 space-y-3 border-t border-zinc-800">
                 <div className="flex items-center justify-between">
                   <Button
                     size="sm"
@@ -497,7 +474,7 @@ function LibraryPage() {
                       </>
                     ) : (
                       <>
-                        <Play className="h-4 w-4" /> Play Short Voiceover
+                        <Play className="h-4 w-4" /> Play Video Stage
                       </>
                     )}
                   </Button>
@@ -509,7 +486,7 @@ function LibraryPage() {
                         type="button"
                         onClick={() => {
                           setActivePreviewScene(i);
-                          speechEngine.stop();
+                          toddlerAudio.stopAll();
                           setIsPlayingPreview(false);
                         }}
                         className={`h-2 rounded-full transition-all ${

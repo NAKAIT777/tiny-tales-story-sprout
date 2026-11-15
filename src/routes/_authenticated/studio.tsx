@@ -26,6 +26,8 @@ import {
   Globe,
   Shuffle,
   Lightbulb,
+  Music,
+  VolumeX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,7 +55,8 @@ import {
   type ToddlerScene,
   type TrendingConcept,
 } from "@/lib/toddler-ai";
-import { speechEngine } from "@/lib/speech-player";
+import { ToddlerVideoStage } from "@/components/toddler-video-stage";
+import { toddlerAudio, KIDS_VOICES, type KidsVoiceProfile } from "@/lib/toddler-audio";
 import { videoStore } from "@/lib/video-store";
 
 export const Route = createFileRoute("/_authenticated/studio")({
@@ -102,6 +105,8 @@ function SingleVideoStudio() {
   const [tone, setTone] = useState<NarratorTone>("cheerful");
   const [visualStyle, setVisualStyle] = useState<VisualStyle>("3d_pixar");
   const [language, setLanguage] = useState<LanguageMode>("bilingual");
+  const [voiceProfile, setVoiceProfile] = useState<KidsVoiceProfile>("chinu_hindi");
+  const [bgmEnabled, setBgmEnabled] = useState(true);
   const [selectedTrendingId, setSelectedTrendingId] = useState<string>("beach_turtle");
   const [sceneCount, setSceneCount] = useState<number[]>([4]);
   const [speed, setSpeed] = useState<number[]>([0.9]);
@@ -142,8 +147,13 @@ function SingleVideoStudio() {
     setLanguage(concept.language);
     setTone(concept.suggestedTone);
     setVisualStyle(concept.suggestedStyle);
+    if (concept.language === "bilingual" || concept.language === "hindi") {
+      setVoiceProfile("chinu_hindi");
+    } else {
+      setVoiceProfile("sunny");
+    }
 
-    speechEngine.stop();
+    toddlerAudio.stopAll();
     setIsPlaying(false);
     const newScript = generateToddlerScript({
       topic: concept.topic,
@@ -169,7 +179,7 @@ function SingleVideoStudio() {
 
   // Handle generation
   const handleGenerate = () => {
-    speechEngine.stop();
+    toddlerAudio.stopAll();
     setIsPlaying(false);
     const newScript = generateToddlerScript({
       topic,
@@ -189,27 +199,29 @@ function SingleVideoStudio() {
 
   // Test voice audio
   const handleTestVoice = () => {
-    const sampleLine = script.scenes[activeSceneIndex]?.voiceover || "Hello little friend! Let's learn together!";
-    toast.info("Testing narrator voice...", { description: sampleLine });
-    speechEngine.speak(sampleLine, {
-      rate: speed[0] ?? 0.9,
-      pitch: toneProfiles[tone].pitch,
-    });
+    const sampleLine = script.scenes[activeSceneIndex]?.voiceover || "Hello little friend! Welcome to ChinuTV!";
+    toast.info(`Auditioning ${KIDS_VOICES[voiceProfile].name}...`, { description: sampleLine });
+    toddlerAudio.playSoundEffect("pop");
+    toddlerAudio.speakKidsNarration(sampleLine, voiceProfile);
   };
 
-  // Play full 9:16 Shorts preview
+  // Play full 9:16 Shorts preview with real animated video stage, BGM and sound FX
   const togglePlayPreview = async () => {
     if (isPlaying) {
-      speechEngine.stop();
+      toddlerAudio.stopAll();
       setIsPlaying(false);
       return;
     }
 
     setIsPlaying(true);
-    let curIndex = activeSceneIndex;
+    if (bgmEnabled) {
+      const theme = topic === "Bedtime" || topic === "Nursery rhymes" ? "bedtime" : "cheerful";
+      toddlerAudio.startBackgroundMusic(theme);
+    }
 
     const playScene = async (index: number) => {
       if (index >= script.scenes.length) {
+        toddlerAudio.stopAll();
         setIsPlaying(false);
         setActiveSceneIndex(0);
         return;
@@ -219,22 +231,31 @@ function SingleVideoStudio() {
       const sc = script.scenes[index];
       if (!sc) return;
 
-      await speechEngine.speak(sc.voiceover, {
-        rate: speed[0] ?? 0.9,
-        pitch: toneProfiles[tone].pitch,
+      // Play contextual toddler cartoon sound effect
+      if (sc.soundEffect?.toLowerCase().includes("splash")) {
+        toddlerAudio.playSoundEffect("splash");
+      } else if (sc.soundEffect?.toLowerCase().includes("boing") || sc.soundEffect?.toLowerCase().includes("bounce")) {
+        toddlerAudio.playSoundEffect("boing");
+      } else if (sc.soundEffect?.toLowerCase().includes("cheer") || sc.soundEffect?.toLowerCase().includes("fanfare") || sc.soundEffect?.toLowerCase().includes("applause")) {
+        toddlerAudio.playSoundEffect("cheer");
+      } else if (sc.soundEffect?.toLowerCase().includes("sparkle") || sc.soundEffect?.toLowerCase().includes("chime")) {
+        toddlerAudio.playSoundEffect("sparkle");
+      } else if (sc.soundEffect?.toLowerCase().includes("honk") || sc.soundEffect?.toLowerCase().includes("beep") || sc.soundEffect?.toLowerCase().includes("siren")) {
+        toddlerAudio.playSoundEffect("honk");
+      } else {
+        toddlerAudio.playSoundEffect("pop");
+      }
+
+      await toddlerAudio.speakKidsNarration(sc.voiceover, voiceProfile, {
         onWord: (word) => setActiveWord(word),
       });
 
-      // Pause briefly between scenes
-      await new Promise((r) => setTimeout(r, 600));
-
-      if (isPlaying) {
-        curIndex++;
-        playScene(curIndex);
-      }
+      // Pause briefly between scenes for pacing
+      await new Promise((r) => setTimeout(r, 650));
+      playScene(index + 1);
     };
 
-    playScene(curIndex);
+    playScene(activeSceneIndex);
   };
 
   // Save to drafts
@@ -510,33 +531,54 @@ function SingleVideoStudio() {
           <div className="grid gap-4 pt-2 md:grid-cols-3">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>Narrator Tone</Label>
+                <Label className="flex items-center gap-1.5 font-bold">
+                  <Mic className="h-3.5 w-3.5 text-primary" /> Kids Narrator Persona
+                </Label>
                 <button
                   type="button"
                   onClick={handleTestVoice}
-                  className="flex items-center gap-1 text-xs text-primary underline"
+                  className="flex items-center gap-1 text-xs text-primary font-semibold hover:underline"
                 >
-                  <Volume2 className="h-3 w-3" /> Test
+                  <Volume2 className="h-3 w-3" /> Audition
                 </button>
               </div>
-              <Select value={tone} onValueChange={(v) => setTone(v as NarratorTone)}>
+              <Select value={voiceProfile} onValueChange={(v) => setVoiceProfile(v as KidsVoiceProfile)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(toneProfiles).map(([key, item]) => (
-                    <SelectItem key={key} value={key}>
-                      <span className="mr-2">{item.emoji}</span> {item.label}
+                  {Object.values(KIDS_VOICES).map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      <span className="mr-2">{item.emoji}</span>
+                      <span className="font-semibold">{item.name}</span>
+                      <span className="ml-1 text-xs text-muted-foreground">({item.tag})</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-[11px] text-muted-foreground">
+                High-pitch cheerful preschool cadence with friendly inflections.
+              </p>
             </div>
 
             <div className="space-y-2">
-              <Label>Pacing: {(speed[0] ?? 0.9).toFixed(2)}×</Label>
-              <Slider min={0.7} max={1.2} step={0.05} value={speed} onValueChange={setSpeed} />
-              <p className="text-[11px] text-muted-foreground">Gentle tempo suited for toddler comprehension</p>
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5 font-bold">
+                  <Music className="h-3.5 w-3.5 text-amber-500" /> Cartoon Nursery BGM
+                </Label>
+                <span className="text-[10px] text-muted-foreground font-mono">Live Synth</span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border bg-muted/40 p-2.5">
+                <div className="flex items-center gap-2">
+                  <Switch checked={bgmEnabled} onCheckedChange={setBgmEnabled} id="bgm-switch" />
+                  <Label htmlFor="bgm-switch" className="text-xs font-semibold cursor-pointer">
+                    {bgmEnabled ? "🎶 Music Box Tune ON" : "🔇 BGM Muted"}
+                  </Label>
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Synthesized marimba plays softly behind narrator voice.
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -622,7 +664,7 @@ function SingleVideoStudio() {
                 type="button"
                 onClick={() => {
                   setActiveSceneIndex(idx);
-                  speechEngine.stop();
+                  toddlerAudio.stopAll();
                   setIsPlaying(false);
                 }}
                 className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
@@ -654,12 +696,10 @@ function SingleVideoStudio() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    speechEngine.speak(activeScene.voiceover, {
-                      rate: speed[0] ?? 0.9,
-                      pitch: toneProfiles[tone].pitch,
-                    })
-                  }
+                  onClick={() => {
+                    toddlerAudio.playSoundEffect("pop");
+                    toddlerAudio.speakKidsNarration(activeScene.voiceover, voiceProfile);
+                  }}
                   className="gap-1 text-xs"
                 >
                   <Volume2 className="h-3.5 w-3.5" /> Hear Voiceover
@@ -756,118 +796,47 @@ function SingleVideoStudio() {
       </div>
 
       {/* Right Column: 9:16 Vertical Shorts Interactive Player Preview */}
-      <div className="self-start lg:sticky lg:top-6 space-y-3">
+      <div className="self-start lg:sticky lg:top-6 space-y-4">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            9:16 Shorts Player Preview
-          </p>
-          <span className="text-xs text-muted-foreground font-mono">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-3 w-3">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+            </span>
+            <p className="text-sm font-bold text-foreground">
+              9:16 Living Video Stage
+            </p>
+          </div>
+          <Badge variant="outline" className="text-[11px] font-mono bg-card">
             Scene {activeSceneIndex + 1}/{script.scenes.length}
-          </span>
+          </Badge>
         </div>
 
         {/* 9:16 Phone Mockup */}
-        <div className="relative mx-auto aspect-[9/16] w-full max-w-[320px] overflow-hidden rounded-[2.5rem] border-[10px] border-zinc-900 bg-zinc-950 shadow-2xl">
+        <div className="relative mx-auto aspect-[9/16] w-full max-w-[320px] overflow-hidden rounded-[2.8rem] border-[10px] border-zinc-950 bg-zinc-950 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.4)] ring-1 ring-white/10">
           {/* Top Speaker Notch */}
-          <div className="absolute top-2 inset-x-0 mx-auto h-4 w-28 rounded-full bg-zinc-900 z-30" />
-
-          {/* Scene Visual Canvas */}
-          <div
-            className={`relative flex h-full w-full flex-col justify-between p-5 bg-gradient-to-b ${
-              activeScene.bgColor || "from-sky-100 to-indigo-100"
-            } transition-all duration-700`}
-          >
-            {/* Top Channel Header Overlay */}
-            <div className="z-20 mt-4 flex items-center justify-between">
-              <div className="flex items-center gap-2 rounded-full bg-black/40 backdrop-blur-md px-2.5 py-1 text-white">
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-xs">
-                  🧸
-                </span>
-                <span className="text-xs font-semibold">ChinuTV</span>
-              </div>
-              <Badge variant="outline" className="bg-black/40 text-white border-0 text-[10px]">
-                #Shorts
-              </Badge>
-            </div>
-
-            {/* Central Animated Scene Visual */}
-            <div className="z-10 flex flex-1 flex-col items-center justify-center text-center">
-              <div className="relative">
-                <div
-                  className={`grid h-36 w-36 place-items-center rounded-3xl bg-white/70 shadow-lg backdrop-blur-sm transition-transform duration-500 ${
-                    isPlaying ? "scale-110 animate-bounce" : "scale-100"
-                  }`}
-                >
-                  <span className="text-7xl">{activeScene.emoji}</span>
-                </div>
-                {isPlaying && (
-                  <span className="absolute -top-3 -right-3 text-3xl animate-ping">✨</span>
-                )}
-              </div>
-              <p className="mt-4 font-display text-lg font-bold text-zinc-900 drop-shadow-sm px-2">
-                {script.title}
-              </p>
-              {activeScene.actionCue && (
-                <span className="mt-2 inline-block rounded-full bg-primary/20 px-3 py-1 font-semibold text-xs text-primary-foreground backdrop-blur-sm">
-                  {activeScene.actionCue}
-                </span>
-              )}
-            </div>
-
-            {/* Right Side Shorts Chrome (Likes, Comments, Share) */}
-            <div className="absolute right-3 bottom-24 z-20 flex flex-col items-center gap-4 text-white drop-shadow-md">
-              <div className="flex flex-col items-center">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-black/40 backdrop-blur-md text-base">
-                  ❤️
-                </span>
-                <span className="text-[10px] font-bold">12K</span>
-              </div>
-              <div className="flex flex-col items-center">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-black/40 backdrop-blur-md text-base">
-                  💬
-                </span>
-                <span className="text-[10px] font-bold">340</span>
-              </div>
-              <div className="flex flex-col items-center">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-black/40 backdrop-blur-md text-base">
-                  🔗
-                </span>
-                <span className="text-[10px] font-bold">Share</span>
-              </div>
-            </div>
-
-            {/* Bottom Subtitle / Captions Overlay */}
-            {captions && (
-              <div className="relative z-20 mb-3 rounded-2xl bg-black/75 p-3 text-center shadow-lg backdrop-blur-md">
-                <p
-                  className={`font-display text-base font-bold leading-snug ${
-                    captionStyle === "yellow"
-                      ? "text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
-                      : captionStyle === "sky"
-                      ? "text-sky-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
-                      : captionStyle === "rainbow"
-                      ? "bg-gradient-to-r from-pink-400 via-amber-300 to-sky-300 bg-clip-text text-transparent"
-                      : "text-white"
-                  }`}
-                >
-                  {activeScene.voiceover}
-                </p>
-                {activeWord && isPlaying && (
-                  <span className="mt-1 inline-block text-[11px] text-amber-200 animate-pulse font-mono">
-                    🗣️ "{activeWord}"
-                  </span>
-                )}
-              </div>
-            )}
+          <div className="absolute top-2 inset-x-0 mx-auto h-4 w-28 rounded-full bg-zinc-950 z-30 flex items-center justify-center">
+            <div className="h-1.5 w-12 rounded-full bg-zinc-800" />
+            <div className="ml-2 h-2 w-2 rounded-full bg-zinc-800" />
           </div>
 
+          {/* Full Animated 9:16 Story Stage with Living Characters */}
+          <ToddlerVideoStage
+            scene={activeScene}
+            topic={topic}
+            title={script.title}
+            isPlaying={isPlaying}
+            activeWord={activeWord}
+            captionsEnabled={captions}
+            captionStyle={captionStyle}
+          />
+
           {/* Bottom Player Controller Bar */}
-          <div className="absolute bottom-0 inset-x-0 z-30 flex items-center justify-between bg-zinc-900/90 px-4 py-2 backdrop-blur-md text-white">
+          <div className="absolute bottom-0 inset-x-0 z-30 flex items-center justify-between bg-zinc-950/90 px-4 py-2.5 backdrop-blur-md text-white border-t border-white/10">
             <button
               type="button"
               onClick={togglePlayPreview}
-              className="flex items-center gap-1.5 text-xs font-semibold hover:text-primary transition"
+              className="flex items-center gap-1.5 text-xs font-bold hover:text-amber-400 transition"
             >
               {isPlaying ? (
                 <>
@@ -875,35 +844,90 @@ function SingleVideoStudio() {
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4 text-emerald-400 fill-emerald-400" /> Play Short
+                  <Play className="h-4 w-4 text-emerald-400 fill-emerald-400" /> Play Video
                 </>
               )}
             </button>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               {script.scenes.map((_, i) => (
                 <button
                   key={i}
                   type="button"
                   onClick={() => {
                     setActiveSceneIndex(i);
-                    speechEngine.stop();
+                    toddlerAudio.stopAll();
                     setIsPlaying(false);
                   }}
-                  className={`h-1.5 rounded-full transition-all ${
-                    activeSceneIndex === i ? "w-5 bg-primary" : "w-1.5 bg-zinc-600"
+                  className={`h-2 rounded-full transition-all ${
+                    activeSceneIndex === i ? "w-6 bg-amber-400" : "w-2 bg-zinc-700 hover:bg-zinc-500"
                   }`}
+                  title={`Go to scene ${i + 1}`}
                 />
               ))}
             </div>
-            <span className="text-[10px] text-zinc-400 font-mono">
-              ~{script.totalDurationSeconds}s
+            <button
+              type="button"
+              onClick={() => {
+                setBgmEnabled(!bgmEnabled);
+                if (isPlaying) {
+                  if (bgmEnabled) toddlerAudio.stopBackgroundMusic();
+                  else toddlerAudio.startBackgroundMusic();
+                }
+              }}
+              className={`p-1 rounded-full transition ${bgmEnabled ? "text-amber-400" : "text-zinc-500"}`}
+              title={bgmEnabled ? "BGM Playing (Click to mute)" : "BGM Muted (Click to enable)"}
+            >
+              {bgmEnabled ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Live Audio Toolbar & Character Voice Badge */}
+        <div className="rounded-2xl border bg-card p-3 shadow-sm space-y-2 text-xs">
+          <div className="flex items-center justify-between border-b pb-2">
+            <span className="font-semibold text-muted-foreground flex items-center gap-1.5">
+              <span>{KIDS_VOICES[voiceProfile].emoji}</span>
+              <span className="text-foreground">{KIDS_VOICES[voiceProfile].name}</span>
             </span>
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-[10px] text-primary">
+              {isPlaying ? "🎙️ Speaking..." : "Ready"}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>Sound FX Preview:</span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => toddlerAudio.playSoundEffect("splash")}
+                className="rounded-lg bg-cyan-100 hover:bg-cyan-200 px-2 py-0.5 text-cyan-800 transition"
+                title="Splash sound"
+              >
+                💦 Splash
+              </button>
+              <button
+                type="button"
+                onClick={() => toddlerAudio.playSoundEffect("boing")}
+                className="rounded-lg bg-amber-100 hover:bg-amber-200 px-2 py-0.5 text-amber-800 transition"
+                title="Boing bounce sound"
+              >
+                🦘 Boing
+              </button>
+              <button
+                type="button"
+                onClick={() => toddlerAudio.playSoundEffect("cheer")}
+                className="rounded-lg bg-pink-100 hover:bg-pink-200 px-2 py-0.5 text-pink-800 transition"
+                title="Cheer sparkle sound"
+              >
+                🎉 Cheer
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Quick helper note */}
-        <p className="text-center text-xs text-muted-foreground">
-          ✨ Press <strong>Play Short</strong> to audition the voiceover and auto-advance scenes.
+        <p className="text-center text-[11px] text-muted-foreground">
+          ✨ Press <strong>Play Video</strong> to watch characters animate and hear the music box tune!
         </p>
       </div>
 
