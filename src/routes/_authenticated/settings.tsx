@@ -92,12 +92,13 @@ function SettingsPage() {
 
   // Stored API keys state (stored securely in localStorage and Supabase channel_settings)
   const [keys, setKeys] = useState(() => {
-    if (typeof window === "undefined") return { openai: "", anthropic: "", elevenlabs: "", replicate: "", youtubeClientId: "" };
+    const empty = { gemini: "", openai: "", anthropic: "", elevenlabs: "", replicate: "", youtubeClientId: "" };
+    if (typeof window === "undefined") return empty;
     try {
       const saved = localStorage.getItem("tinytube_api_keys");
-      return saved ? JSON.parse(saved) : { openai: "", anthropic: "", elevenlabs: "", replicate: "", youtubeClientId: "" };
+      return saved ? { ...empty, ...JSON.parse(saved) } : empty;
     } catch {
-      return { openai: "", anthropic: "", elevenlabs: "", replicate: "", youtubeClientId: "" };
+      return empty;
     }
   });
 
@@ -247,6 +248,35 @@ function SettingsPage() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
+          {/* Google Gemini & Veo Key */}
+          <div className="space-y-1.5 rounded-2xl border border-violet-300/60 bg-violet-50/40 p-4 md:col-span-2">
+            <div className="flex items-center justify-between">
+              <Label className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
+                <Sparkles className="h-3.5 w-3.5 text-violet-600" /> Google Gemini & Veo API Key (Video Studio)
+              </Label>
+              <span className="text-[10px] font-semibold text-violet-700">Gemini 2.5 + Veo 3 Video Generation</span>
+            </div>
+            <div className="relative">
+              <Input
+                type={visibleKeys["gemini"] ? "text" : "password"}
+                placeholder="AIza..."
+                value={keys.gemini || ""}
+                onChange={(e) => handleKeyChange("gemini", e.target.value)}
+                className="pr-10 bg-card font-mono text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => toggleVisibility("gemini")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                {visibleKeys["gemini"] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Powers the dedicated AI Video Generator in Video Studio (or set <code>GEMINI_API_KEY</code> in Vercel environment variables).
+            </p>
+          </div>
+
           {/* OpenAI Key */}
           <div className="space-y-1.5 rounded-2xl border bg-muted/20 p-4">
             <div className="flex items-center justify-between">

@@ -13,6 +13,7 @@ export interface StoredVideo {
   scheduledAt?: string | undefined; // ISO date string
   publishedAt?: string | undefined; // ISO date string
   youtubeVideoId?: string | undefined;
+  videoUrl?: string | undefined;
   views?: number | undefined;
   emoji: string;
   likes?: number | undefined;

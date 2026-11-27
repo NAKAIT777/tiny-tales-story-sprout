@@ -18,6 +18,9 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
+import { Route as ApiPublicAiGenerateVideoRouteImport } from './routes/api/public/ai/generate-video'
+import { Route as ApiPublicAiIdeasRouteImport } from './routes/api/public/ai/ideas'
+import { Route as ApiPublicAiVideoRouteImport } from './routes/api/public/ai/video'
 import { Route as ApiPublicCronPublishRouteImport } from './routes/api/public/cron/publish'
 import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
 import { Route as ApiPublicYoutubeConnectRouteImport } from './routes/api/public/youtube/connect'
@@ -67,6 +70,22 @@ const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
   path: '/studio',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicAiGenerateVideoRoute =
+  ApiPublicAiGenerateVideoRouteImport.update({
+    id: '/api/public/ai/generate-video',
+    path: '/api/public/ai/generate-video',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicAiIdeasRoute = ApiPublicAiIdeasRouteImport.update({
+  id: '/api/public/ai/ideas',
+  path: '/api/public/ai/ideas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAiVideoRoute = ApiPublicAiVideoRouteImport.update({
+  id: '/api/public/ai/video',
+  path: '/api/public/ai/video',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronPublishRoute = ApiPublicCronPublishRouteImport.update({
   id: '/api/public/cron/publish',
   path: '/api/public/cron/publish',
@@ -98,6 +117,9 @@ export interface FileRoutesByFullPath {
   '/library': typeof AuthenticatedLibraryRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/studio': typeof AuthenticatedStudioRoute
+  '/api/public/ai/generate-video': typeof ApiPublicAiGenerateVideoRoute
+  '/api/public/ai/ideas': typeof ApiPublicAiIdeasRoute
+  '/api/public/ai/video': typeof ApiPublicAiVideoRoute
   '/api/public/cron/publish': typeof ApiPublicCronPublishRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
   '/api/public/youtube/connect': typeof ApiPublicYoutubeConnectRoute
@@ -112,6 +134,9 @@ export interface FileRoutesByTo {
   '/library': typeof AuthenticatedLibraryRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/studio': typeof AuthenticatedStudioRoute
+  '/api/public/ai/generate-video': typeof ApiPublicAiGenerateVideoRoute
+  '/api/public/ai/ideas': typeof ApiPublicAiIdeasRoute
+  '/api/public/ai/video': typeof ApiPublicAiVideoRoute
   '/api/public/cron/publish': typeof ApiPublicCronPublishRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
   '/api/public/youtube/connect': typeof ApiPublicYoutubeConnectRoute
@@ -128,6 +153,9 @@ export interface FileRoutesById {
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
+  '/api/public/ai/generate-video': typeof ApiPublicAiGenerateVideoRoute
+  '/api/public/ai/ideas': typeof ApiPublicAiIdeasRoute
+  '/api/public/ai/video': typeof ApiPublicAiVideoRoute
   '/api/public/cron/publish': typeof ApiPublicCronPublishRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
   '/api/public/youtube/connect': typeof ApiPublicYoutubeConnectRoute
@@ -144,6 +172,9 @@ export interface FileRouteTypes {
     | '/library'
     | '/settings'
     | '/studio'
+    | '/api/public/ai/generate-video'
+    | '/api/public/ai/ideas'
+    | '/api/public/ai/video'
     | '/api/public/cron/publish'
     | '/api/public/youtube/callback'
     | '/api/public/youtube/connect'
@@ -158,6 +189,9 @@ export interface FileRouteTypes {
     | '/library'
     | '/settings'
     | '/studio'
+    | '/api/public/ai/generate-video'
+    | '/api/public/ai/ideas'
+    | '/api/public/ai/video'
     | '/api/public/cron/publish'
     | '/api/public/youtube/callback'
     | '/api/public/youtube/connect'
@@ -173,6 +207,9 @@ export interface FileRouteTypes {
     | '/_authenticated/library'
     | '/_authenticated/settings'
     | '/_authenticated/studio'
+    | '/api/public/ai/generate-video'
+    | '/api/public/ai/ideas'
+    | '/api/public/ai/video'
     | '/api/public/cron/publish'
     | '/api/public/youtube/callback'
     | '/api/public/youtube/connect'
@@ -183,6 +220,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicAiGenerateVideoRoute: typeof ApiPublicAiGenerateVideoRoute
+  ApiPublicAiIdeasRoute: typeof ApiPublicAiIdeasRoute
+  ApiPublicAiVideoRoute: typeof ApiPublicAiVideoRoute
   ApiPublicCronPublishRoute: typeof ApiPublicCronPublishRoute
   ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
   ApiPublicYoutubeConnectRoute: typeof ApiPublicYoutubeConnectRoute
@@ -254,6 +294,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/ai/generate-video': {
+      id: '/api/public/ai/generate-video'
+      path: '/api/public/ai/generate-video'
+      fullPath: '/api/public/ai/generate-video'
+      preLoaderRoute: typeof ApiPublicAiGenerateVideoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/ai/ideas': {
+      id: '/api/public/ai/ideas'
+      path: '/api/public/ai/ideas'
+      fullPath: '/api/public/ai/ideas'
+      preLoaderRoute: typeof ApiPublicAiIdeasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/ai/video': {
+      id: '/api/public/ai/video'
+      path: '/api/public/ai/video'
+      fullPath: '/api/public/ai/video'
+      preLoaderRoute: typeof ApiPublicAiVideoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/publish': {
       id: '/api/public/cron/publish'
       path: '/api/public/cron/publish'
@@ -310,6 +371,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicAiGenerateVideoRoute: ApiPublicAiGenerateVideoRoute,
+  ApiPublicAiIdeasRoute: ApiPublicAiIdeasRoute,
+  ApiPublicAiVideoRoute: ApiPublicAiVideoRoute,
   ApiPublicCronPublishRoute: ApiPublicCronPublishRoute,
   ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
   ApiPublicYoutubeConnectRoute: ApiPublicYoutubeConnectRoute,

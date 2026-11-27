@@ -440,24 +440,35 @@ function LibraryPage() {
         <DialogContent className="sm:max-w-md p-0 overflow-hidden bg-zinc-950 border-zinc-800 text-white">
           {selectedVideo && (
             <div className="relative flex flex-col h-[640px] w-full">
-              {/* Full Living Toddler Video Stage */}
+              {/* Full Living Toddler Video Stage or AI Video */}
               <div className="relative flex-1 w-full overflow-hidden">
-                <ToddlerVideoStage
-                  scene={
-                    selectedVideo.script?.scenes?.[activePreviewScene] || {
-                      sceneNumber: 1,
-                      voiceover: selectedVideo.title,
-                      visualPrompt: "Smiling toddler characters playing together",
-                      suggestedDurationSeconds: 8,
-                      emoji: selectedVideo.emoji,
+                {selectedVideo.videoUrl ? (
+                  <video
+                    src={selectedVideo.videoUrl}
+                    controls
+                    autoPlay
+                    loop
+                    playsInline
+                    className="h-full w-full object-contain bg-black"
+                  />
+                ) : (
+                  <ToddlerVideoStage
+                    scene={
+                      selectedVideo.script?.scenes?.[activePreviewScene] || {
+                        sceneNumber: 1,
+                        voiceover: selectedVideo.title,
+                        visualPrompt: "Smiling toddler characters playing together",
+                        suggestedDurationSeconds: 8,
+                        emoji: selectedVideo.emoji,
+                      }
                     }
-                  }
-                  topic={(selectedVideo.topic as any) || "Beach & Ocean Stories"}
-                  title={selectedVideo.title}
-                  isPlaying={isPlayingPreview}
-                  captionsEnabled={true}
-                  captionStyle="yellow"
-                />
+                    topic={(selectedVideo.topic as any) || "Beach & Ocean Stories"}
+                    title={selectedVideo.title}
+                    isPlaying={isPlayingPreview}
+                    captionsEnabled={true}
+                    captionStyle="yellow"
+                  />
+                )}
               </div>
 
               {/* Bottom Controller */}
