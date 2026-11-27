@@ -54,34 +54,44 @@ export const Route = createFileRoute("/api/public/ai/ideas")({
             },
           ];
 
-          const res = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
-            {
-              method: "POST",
-              headers: {
-                "content-type": "application/json",
-                "x-goog-api-key": apiKey,
-              },
-              body: JSON.stringify({
-                systemInstruction: {
-                  parts: [{ text: SYSTEM_INSTRUCTION }],
-                },
-                contents,
-                generationConfig: {
-                  responseMimeType: "application/json",
-                  temperature: 0.85,
-                },
-              }),
-            },
-          );
+          const modelsToTry = ["gemini-3.8-flash", "gemini-2.5-flash"];
+          let res: Response | null = null;
+          let errText = "";
 
-          if (!res.ok) {
-            const errText = await res.text();
+          for (const model of modelsToTry) {
+            res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+              {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-goog-api-key": apiKey,
+                },
+                body: JSON.stringify({
+                  systemInstruction: {
+                    parts: [{ text: SYSTEM_INSTRUCTION }],
+                  },
+                  contents,
+                  generationConfig: {
+                    responseMimeType: "application/json",
+                    temperature: 0.85,
+                  },
+                }),
+              },
+            );
+
+            if (res.ok) break;
+            errText = await res.text();
+            if (res.status !== 404) break;
+          }
+
+          if (!res || !res.ok) {
+            const status = res?.status ?? 502;
             return new Response(
               JSON.stringify({
-                error: `Gemini API error (${res.status}): ${errText}`,
+                error: `Gemini API error (${status}): ${errText}`,
               }),
-              { status: res.status >= 400 && res.status < 500 ? 400 : 502, headers: { "content-type": "application/json" } },
+              { status: status >= 400 && status < 500 ? 400 : 502, headers: { "content-type": "application/json" } },
             );
           }
 
