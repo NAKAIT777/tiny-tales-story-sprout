@@ -90,12 +90,17 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
             });
           }
 
+          const sanitizedPrompt = cleanPrompt
+            .replace(/\b(disney|pixar)[-\s]*(style)?\b/gi, "3D animated feature-film")
+            .replace(/\s+/g, " ")
+            .trim();
+
           const aspectLabel =
             body.aspectRatio === "16:9"
               ? "16:9 horizontal widescreen"
               : "9:16 vertical YouTube Shorts";
 
-          const fullPrompt = `Generate a high-quality, toddler-friendly ${aspectLabel} animated video (8 seconds, 720p, bright cheerful colors, smooth animation, synchronized playful sound effects): ${cleanPrompt}`;
+          const fullPrompt = `Generate a high-quality, toddler-friendly ${aspectLabel} animated video (8 seconds, 720p, bright cheerful colors, smooth animation, synchronized playful sound effects): ${sanitizedPrompt}`;
 
           const res = await fetch(INTERACTIONS_URL, {
             method: "POST",
@@ -198,10 +203,14 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
           const data = (await res.json()) as InteractionResponse;
 
           if (data.status === "failed" || data.status === "cancelled" || data.error) {
+            const detail =
+              typeof data.error === "string"
+                ? data.error
+                : data.error?.message || JSON.stringify(data.error ?? data);
             return new Response(
               JSON.stringify({
                 done: true,
-                error: data.error?.message || `Video generation ${data.status || "failed"}.`,
+                error: `Video generation ${data.status || "failed"}: ${detail}`,
               }),
               { status: 200, headers: { "content-type": "application/json" } },
             );
