@@ -28,6 +28,7 @@ import {
   Lightbulb,
   Music,
   VolumeX,
+  Bot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ import {
   type TrendingConcept,
 } from "@/lib/toddler-ai";
 import { ToddlerVideoStage } from "@/components/toddler-video-stage";
+import { StudioAiAssistant } from "@/components/studio-ai-assistant";
 import { toddlerAudio, KIDS_VOICES, type KidsVoiceProfile } from "@/lib/toddler-audio";
 import { videoStore } from "@/lib/video-store";
 
@@ -72,23 +74,42 @@ export const Route = createFileRoute("/_authenticated/studio")({
 });
 
 function StudioPage() {
+  const [activeTab, setActiveTab] = useState("single");
+  const [injectedScript, setInjectedScript] = useState<ToddlerScript | null>(null);
+
+  const handleApplyFromAssistant = (script: ToddlerScript) => {
+    setInjectedScript(script);
+    setActiveTab("single");
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Video Studio"
         subtitle="Turn toddler curriculum topics into automated 9:16 vertical Shorts with AI scripts, voices, and captions."
       />
-      <Tabs defaultValue="single" className="w-full">
-        <TabsList className="mb-6 grid w-full max-w-md grid-cols-2">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="mb-6 grid w-full max-w-xl grid-cols-3">
           <TabsTrigger value="single" className="gap-2">
-            <Sparkles className="h-4 w-4" /> Single Video Studio
+            <Sparkles className="h-4 w-4" /> Single Studio
+          </TabsTrigger>
+          <TabsTrigger value="ai-assistant" className="gap-2 text-violet-700 font-bold">
+            <Bot className="h-4 w-4 text-violet-600" /> AI Story Copilot
           </TabsTrigger>
           <TabsTrigger value="bulk" className="gap-2">
             <Layers className="h-4 w-4" /> Bulk Generator
           </TabsTrigger>
         </TabsList>
         <TabsContent value="single">
-          <SingleVideoStudio />
+          <SingleVideoStudio
+            injectedScript={injectedScript}
+            onOpenAssistant={() => setActiveTab("ai-assistant")}
+          />
+        </TabsContent>
+        <TabsContent value="ai-assistant">
+          <div className="max-w-3xl mx-auto">
+            <StudioAiAssistant onApplyScript={handleApplyFromAssistant} />
+          </div>
         </TabsContent>
         <TabsContent value="bulk">
           <BulkVideoStudio />
@@ -98,7 +119,13 @@ function StudioPage() {
   );
 }
 
-function SingleVideoStudio() {
+function SingleVideoStudio({
+  injectedScript,
+  onOpenAssistant,
+}: {
+  injectedScript?: ToddlerScript | null;
+  onOpenAssistant?: () => void;
+}) {
   const [topic, setTopic] = useState<ToddlerTopic>("Beach & Ocean Stories");
   const [customIdea, setCustomIdea] = useState("");
   const [ageGroup, setAgeGroup] = useState<AgeGroup>("2-3 years");
@@ -125,6 +152,25 @@ function SingleVideoStudio() {
     }),
   );
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
+
+  // Sync injected script when AI assistant creates one
+  useEffect(() => {
+    if (injectedScript) {
+      setScript(injectedScript);
+      setTopic(injectedScript.topic);
+      setCustomIdea(injectedScript.title);
+      setAgeGroup(injectedScript.ageGroup);
+      setTone(injectedScript.tone);
+      setVisualStyle(injectedScript.visualStyle);
+      if (injectedScript.language) setLanguage(injectedScript.language);
+      if (injectedScript.language === "bilingual" || injectedScript.language === "hindi") {
+        setVoiceProfile("chinu_hindi");
+      }
+      setActiveSceneIndex(0);
+      toddlerAudio.stopAll();
+      setIsPlaying(false);
+    }
+  }, [injectedScript]);
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -417,9 +463,21 @@ function SingleVideoStudio() {
               </span>
               <h2 className="font-display text-lg font-bold">1. Toddler Topic & Audience Prompt</h2>
             </div>
-            <Badge variant="secondary" className="gap-1">
-              <Baby className="h-3 w-3" /> ChinuTV Toddler Engine
-            </Badge>
+            <div className="flex items-center gap-2">
+              {onOpenAssistant && (
+                <Button
+                  type="button"
+                  onClick={onOpenAssistant}
+                  size="sm"
+                  className="gap-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-xs shadow-sm"
+                >
+                  <Bot className="h-4 w-4" /> Ask AI Copilot
+                </Button>
+              )}
+              <Badge variant="secondary" className="gap-1 hidden sm:flex">
+                <Baby className="h-3 w-3" /> ChinuTV Toddler Engine
+              </Badge>
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
