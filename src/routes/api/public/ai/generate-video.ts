@@ -107,7 +107,7 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
               model: VIDEO_MODEL,
               input: fullPrompt,
               background: true,
-              response_modalities: ["VIDEO"],
+              response_modalities: ["video"],
             }),
           });
 

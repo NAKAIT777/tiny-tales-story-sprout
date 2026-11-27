@@ -75,6 +75,10 @@ export const Route = createFileRoute("/api/public/ai/ideas")({
                   generationConfig: {
                     responseMimeType: "application/json",
                     temperature: 0.85,
+                    maxOutputTokens: 1024,
+                    ...(model.startsWith("gemini-3")
+                      ? { thinkingConfig: { thinkingLevel: "low" } }
+                      : {}),
                   },
                 }),
               },
