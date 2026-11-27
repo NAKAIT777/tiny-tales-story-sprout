@@ -1,6 +1,64 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const VEO_MODELS = ["veo-3.0-fast-generate-001", "veo-2.0-generate-001"];
+const INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const VIDEO_MODEL = "gemini-omni-1.2-flash";
+
+type ContentPart = {
+  type?: string;
+  mime_type?: string;
+  uri?: string;
+  data?: string;
+  text?: string;
+};
+
+type InteractionResponse = {
+  id?: string;
+  model?: string;
+  status?: string;
+  error?: { message?: string };
+  outputs?: ContentPart[];
+  steps?: Array<{
+    type?: string;
+    content?: ContentPart[];
+  }>;
+};
+
+function extractVideoFromInteraction(data: InteractionResponse): {
+  videoUrl?: string;
+  textNote?: string;
+} {
+  const parts: ContentPart[] = [];
+
+  if (Array.isArray(data.outputs)) {
+    parts.push(...data.outputs);
+  }
+  if (Array.isArray(data.steps)) {
+    for (const step of data.steps) {
+      if (step.type === "model_output" && Array.isArray(step.content)) {
+        parts.push(...step.content);
+      }
+    }
+  }
+
+  for (const part of parts) {
+    if (part.type === "video" || part.mime_type?.startsWith("video/")) {
+      if (part.uri) {
+        return { videoUrl: `/api/public/ai/video?uri=${encodeURIComponent(part.uri)}` };
+      }
+      if (part.data) {
+        const mime = part.mime_type || "video/mp4";
+        return { videoUrl: `data:${mime};base64,${part.data}` };
+      }
+    }
+  }
+
+  const textParts = parts.filter((p) => p.type === "text" && p.text).map((p) => p.text);
+  if (textParts.length > 0) {
+    return { textNote: textParts.join("\n") };
+  }
+
+  return {};
+}
 
 export const Route = createFileRoute("/api/public/ai/generate-video")({
   server: {
@@ -10,8 +68,6 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
           const body = (await request.json()) as {
             prompt: string;
             aspectRatio?: "9:16" | "16:9";
-            durationSeconds?: number;
-            model?: string;
             apiKey?: string;
           };
 
@@ -34,70 +90,67 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
             });
           }
 
-          const aspectRatio = body.aspectRatio === "16:9" ? "16:9" : "9:16";
-          const modelsToTry = body.model ? [body.model, ...VEO_MODELS.filter((m) => m !== body.model)] : VEO_MODELS;
+          const aspectLabel =
+            body.aspectRatio === "16:9"
+              ? "16:9 horizontal widescreen"
+              : "9:16 vertical YouTube Shorts";
 
-          let lastError = "";
-          for (const model of modelsToTry) {
-            const parameters: Record<string, unknown> = {
-              sampleCount: 1,
-              aspectRatio,
-              personGeneration: "allow_all",
-            };
+          const fullPrompt = `Generate a high-quality, toddler-friendly ${aspectLabel} animated video (8 seconds, 720p, bright cheerful colors, smooth animation, synchronized playful sound effects): ${cleanPrompt}`;
 
-            if (model.startsWith("veo-3")) {
-              parameters["resolution"] = "720p";
-              parameters["durationSeconds"] = body.durationSeconds || 8;
-            } else {
-              parameters["durationSeconds"] = Math.min(8, Math.max(5, body.durationSeconds || 6));
-            }
+          const res = await fetch(INTERACTIONS_URL, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify({
+              model: VIDEO_MODEL,
+              input: fullPrompt,
+              background: true,
+              response_modalities: ["VIDEO"],
+            }),
+          });
 
-            const payload = {
-              instances: [{ prompt: cleanPrompt }],
-              parameters,
-            };
-
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${model}:predictLongRunning`,
-              {
-                method: "POST",
-                headers: {
-                  "content-type": "application/json",
-                  "x-goog-api-key": apiKey,
-                },
-                body: JSON.stringify(payload),
-              },
+          if (!res.ok) {
+            const errText = await res.text();
+            return new Response(
+              JSON.stringify({
+                error: `Gemini Video generation failed (${res.status}): ${errText}`,
+              }),
+              { status: res.status >= 400 && res.status < 500 ? 400 : 502, headers: { "content-type": "application/json" } },
             );
+          }
 
-            if (res.ok) {
-              const data = (await res.json()) as { name?: string };
-              if (!data.name) {
-                return new Response(
-                  JSON.stringify({ error: "Gemini Veo did not return an operation name." }),
-                  { status: 502, headers: { "content-type": "application/json" } },
-                );
-              }
+          const data = (await res.json()) as InteractionResponse;
+          if (!data.id) {
+            return new Response(
+              JSON.stringify({ error: "Gemini Interactions API did not return an interaction ID." }),
+              { status: 502, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          // If completed synchronously, extract right away
+          if (data.status === "completed") {
+            const extracted = extractVideoFromInteraction(data);
+            if (extracted.videoUrl) {
               return new Response(
                 JSON.stringify({
-                  operationName: data.name,
-                  model,
+                  operationName: data.id,
+                  model: data.model || VIDEO_MODEL,
+                  done: true,
+                  videoUrl: extracted.videoUrl,
                 }),
                 { status: 200, headers: { "content-type": "application/json" } },
               );
-            }
-
-            lastError = await res.text();
-            // Retry with fallback model only if model not found / unsupported
-            if (res.status !== 404 && res.status !== 400) {
-              break;
             }
           }
 
           return new Response(
             JSON.stringify({
-              error: `Gemini Veo video generation failed: ${lastError}`,
+              operationName: data.id,
+              model: data.model || VIDEO_MODEL,
             }),
-            { status: 400, headers: { "content-type": "application/json" } },
+            { status: 200, headers: { "content-type": "application/json" } },
           );
         } catch (err: any) {
           return new Response(
@@ -110,12 +163,12 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url);
-          const operationName = url.searchParams.get("operationName")?.trim();
+          const interactionId = url.searchParams.get("operationName")?.trim();
           const headerKey = request.headers.get("x-gemini-api-key")?.trim();
           const apiKey = headerKey || process.env["GEMINI_API_KEY"]?.trim();
 
-          if (!operationName) {
-            return new Response(JSON.stringify({ error: "Missing operationName" }), {
+          if (!interactionId) {
+            return new Response(JSON.stringify({ error: "Missing interaction ID" }), {
               status: 400,
               headers: { "content-type": "application/json" },
             });
@@ -128,14 +181,11 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
             });
           }
 
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/${operationName}`,
-            {
-              headers: {
-                "x-goog-api-key": apiKey,
-              },
+          const res = await fetch(`${INTERACTIONS_URL}/${encodeURIComponent(interactionId)}`, {
+            headers: {
+              "x-goog-api-key": apiKey,
             },
-          );
+          });
 
           if (!res.ok) {
             const errText = await res.text();
@@ -145,40 +195,33 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
             );
           }
 
-          const data = (await res.json()) as {
-            done?: boolean;
-            error?: { message?: string };
-            response?: {
-              generateVideoResponse?: {
-                generatedSamples?: Array<{ video?: { uri?: string } }>;
-              };
-              generatedVideos?: Array<{ video?: { uri?: string } }>;
-            };
-          };
+          const data = (await res.json()) as InteractionResponse;
 
-          if (data.error) {
+          if (data.status === "failed" || data.status === "cancelled" || data.error) {
             return new Response(
-              JSON.stringify({ done: true, error: data.error.message || "Video generation failed" }),
+              JSON.stringify({
+                done: true,
+                error: data.error?.message || `Video generation ${data.status || "failed"}.`,
+              }),
               { status: 200, headers: { "content-type": "application/json" } },
             );
           }
 
-          if (!data.done) {
-            return new Response(JSON.stringify({ done: false }), {
+          if (data.status !== "completed") {
+            return new Response(JSON.stringify({ done: false, status: data.status }), {
               status: 200,
               headers: { "content-type": "application/json" },
             });
           }
 
-          const videoUri =
-            data.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri ||
-            data.response?.generatedVideos?.[0]?.video?.uri;
-
-          if (!videoUri) {
+          const extracted = extractVideoFromInteraction(data);
+          if (!extracted.videoUrl) {
             return new Response(
               JSON.stringify({
                 done: true,
-                error: "Video finished but no downloadable video URI was returned (safety filter may have triggered).",
+                error: extracted.textNote
+                  ? `Model returned text instead of video: ${extracted.textNote}`
+                  : "Video generation completed but no video output was returned.",
               }),
               { status: 200, headers: { "content-type": "application/json" } },
             );
@@ -187,8 +230,7 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
           return new Response(
             JSON.stringify({
               done: true,
-              videoUrl: `/api/public/ai/video?uri=${encodeURIComponent(videoUri)}`,
-              rawUri: videoUri,
+              videoUrl: extracted.videoUrl,
             }),
             { status: 200, headers: { "content-type": "application/json" } },
           );
@@ -202,4 +244,3 @@ export const Route = createFileRoute("/api/public/ai/generate-video")({
     },
   },
 });
-

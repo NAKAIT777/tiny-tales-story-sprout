@@ -260,6 +260,27 @@ export function StudioAiAssistant() {
       const operationName = startData.operationName as string;
       const modelUsed = startData.model as string;
 
+      const formatVideoUrl = (rawUrl: string) =>
+        apiKey && rawUrl.startsWith("/api/") ? `${rawUrl}&key=${encodeURIComponent(apiKey)}` : rawUrl;
+
+      if (startData.done && startData.videoUrl) {
+        const finalUrl = formatVideoUrl(startData.videoUrl as string);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === loadingMsgId
+              ? {
+                  ...m,
+                  isGeneratingVideo: false,
+                  text: `Your AI video is ready! (Generated with ${modelUsed})`,
+                  videoUrl: finalUrl,
+                }
+              : m,
+          ),
+        );
+        toast.success("AI Video generated! 🎉");
+        return;
+      }
+
       // Poll until done (max ~4 minutes)
       for (let attempt = 0; attempt < 48; attempt++) {
         await new Promise((r) => setTimeout(r, 5000));
@@ -286,9 +307,7 @@ export function StudioAiAssistant() {
         }
 
         if (pollData.done && pollData.videoUrl) {
-          const finalUrl = apiKey
-            ? `${pollData.videoUrl}&key=${encodeURIComponent(apiKey)}`
-            : (pollData.videoUrl as string);
+          const finalUrl = formatVideoUrl(pollData.videoUrl as string);
 
           setMessages((prev) =>
             prev.map((m) =>
